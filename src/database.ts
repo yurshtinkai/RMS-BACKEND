@@ -21,6 +21,10 @@ import { Request as RequestModel, initRequest } from './models/Request';
 import { Notification as NotificationModel, initNotification } from './models/Notification';
 import { LoginHistory as LoginHistoryModel, initLoginHistory } from './models/LoginHistory';
 import { Accounting as AccountingModel, initAccounting } from './models/Accounting';
+import { Requirements as RequirementsModel, initRequirements } from './models/Requirements';
+import { Payment as PaymentModel, initPayment } from './models/Payment';
+import { Settings as SettingsModel, initSettings } from './models/Settings';
+import { ActivityLog as ActivityLogModel, initActivityLog } from './models/ActivityLog';
 
 // Load environment variables
 dotenv.config();
@@ -65,85 +69,227 @@ export const sequelize = new Sequelize({
 
 // Initialize all models
 export const initializeModels = () => {
+    console.log('🔄 Initializing models...');
+    
+    // Initialize core models first
     initUser(sequelize);
+    console.log('✅ User model initialized');
+    
+    initStudentRegistration(sequelize);
+    console.log('✅ StudentRegistration model initialized');
+    
+    initUserSession(sequelize);
+    console.log('✅ UserSession model initialized');
+    
+    initRequest(sequelize);
+    console.log('✅ Request model initialized');
+    
+    initNotification(sequelize);
+    console.log('✅ Notification model initialized');
+    
+    // Initialize curriculum models
+    initBsitCurriculum(sequelize);
+    console.log('✅ BsitCurriculum model initialized');
+    
+    initBsitSchedule(sequelize);
+    console.log('✅ BsitSchedule model initialized');
+    
+    initStudentEnrollment(sequelize);
+    console.log('✅ StudentEnrollment model initialized');
+    
+    initRequirements(sequelize);
+    console.log('✅ Requirements model initialized');
+    
+    initPayment(sequelize);
+    console.log('✅ Payment model initialized');
+    
+    initSettings(sequelize);
+    console.log('✅ Settings model initialized');
+    
+    initActivityLog(sequelize);
+    console.log('✅ ActivityLog model initialized');
+    
+    // Initialize additional models needed by controllers
     initStudent(sequelize);
+    console.log('✅ Student model initialized');
+    
     initDepartment(sequelize);
+    console.log('✅ Department model initialized');
+    
     initCourse(sequelize);
+    console.log('✅ Course model initialized');
+    
     initSubject(sequelize);
+    console.log('✅ Subject model initialized');
+    
     initSchoolYear(sequelize);
+    console.log('✅ SchoolYear model initialized');
+    
     initSemester(sequelize);
+    console.log('✅ Semester model initialized');
+    
     initSchedule(sequelize);
+    console.log('✅ Schedule model initialized');
+    
     initEnrollment(sequelize);
-            initStudentRegistration(sequelize);
-        initBsitCurriculum(sequelize);
-        initBsitSchedule(sequelize);
-        initStudentEnrollment(sequelize);
-        initUserSession(sequelize);
-        initRequest(sequelize);
-        initNotification(sequelize);
-        initAccounting(sequelize);
-        initLoginHistory(sequelize);
+    console.log('✅ Enrollment model initialized');
+    
+    console.log('✅ All models initialized successfully');
 };
+
+/**
+ * Define model associations for the database
+ * This function sets up relationships between different models
+ */
 
 // Define associations
 export const defineAssociations = () => {
-    // User associations
-    UserModel.hasOne(StudentModel, { foreignKey: 'userId' });
-    StudentModel.belongsTo(UserModel, { foreignKey: 'userId' });
+    try {
+        // Check if all required models are defined
+        if (!UserModel) {
+            console.error('❌ UserModel is undefined');
+            throw new Error('UserModel is undefined');
+        }
+        if (!StudentRegistrationModel) {
+            console.error('❌ StudentRegistrationModel is undefined');
+            throw new Error('StudentRegistrationModel is undefined');
+        }
+        if (!RequestModel) {
+            console.error('❌ RequestModel is undefined');
+            throw new Error('RequestModel is undefined');
+        }
+        if (!NotificationModel) {
+            console.error('❌ NotificationModel is undefined');
+            throw new Error('NotificationModel is undefined');
+        }
+        if (!BsitCurriculumModel) {
+            console.error('❌ BsitCurriculumModel is undefined');
+            throw new Error('BsitCurriculumModel is undefined');
+        }
+        if (!BsitScheduleModel) {
+            console.error('❌ BsitScheduleModel is undefined');
+            throw new Error('BsitScheduleModel is undefined');
+        }
+        if (!StudentEnrollmentModel) {
+            console.error('❌ StudentEnrollmentModel is undefined');
+            throw new Error('StudentEnrollmentModel is undefined');
+        }
+        if (!PaymentModel) {
+            console.error('❌ PaymentModel is undefined');
+            throw new Error('PaymentModel is undefined');
+        }
 
-     // A User (who is a student) has one Accounting record
-    UserModel.hasOne(AccountingModel, { foreignKey: 'studentId', as: 'accounting' });
-    AccountingModel.belongsTo(UserModel, { foreignKey: 'studentId', as: 'user' });
+        console.log('✅ All required models are defined');
 
-    // Department associations
-    DepartmentModel.hasMany(CourseModel, { foreignKey: 'departmentId' });
-    CourseModel.belongsTo(DepartmentModel, { foreignKey: 'departmentId' });
+        // ==============================================
+        // USER ASSOCIATIONS
+        // ==============================================
+        
+        // User -> Student Registration (One-to-Many)
+        UserModel.hasMany(StudentRegistrationModel, { 
+            foreignKey: 'userId',
+            as: 'registrations'
+        });
+        StudentRegistrationModel.belongsTo(UserModel, { 
+            foreignKey: 'userId',
+            as: 'user'
+        });
 
-    // Course associations
-    CourseModel.hasMany(StudentModel, { foreignKey: 'courseId' });
-    StudentModel.belongsTo(CourseModel, { foreignKey: 'courseId' });
+        // User -> Requests (One-to-Many)
+        UserModel.hasMany(RequestModel, { 
+            foreignKey: 'studentId',
+            as: 'requests'
+        });
+        RequestModel.belongsTo(UserModel, { 
+            foreignKey: 'studentId',
+            as: 'student'
+        });
 
-    // Subject associations
-    SubjectModel.belongsTo(CourseModel, { foreignKey: 'courseId' });
-    CourseModel.hasMany(SubjectModel, { foreignKey: 'courseId' });
+        // User -> Notifications (One-to-Many)
+        UserModel.hasMany(NotificationModel, { 
+            foreignKey: 'userId',
+            as: 'notifications'
+        });
+        NotificationModel.belongsTo(UserModel, { 
+            foreignKey: 'userId',
+            as: 'user'
+        });
 
-    // Schedule associations
-    ScheduleModel.belongsTo(SubjectModel, { foreignKey: 'subjectId' });
-    SubjectModel.hasMany(ScheduleModel, { foreignKey: 'subjectId' });
+        // ==============================================
+        // CURRICULUM ASSOCIATIONS
+        // ==============================================
+        
+        // BSIT Curriculum -> BSIT Schedules (One-to-Many)
+        BsitCurriculumModel.hasMany(BsitScheduleModel, { 
+            foreignKey: 'curriculumId',
+            as: 'schedules'
+        });
+        BsitScheduleModel.belongsTo(BsitCurriculumModel, { 
+            foreignKey: 'curriculumId',
+            as: 'curriculum'
+        });
 
-    // Enrollment associations
-    EnrollmentModel.belongsTo(StudentModel, { foreignKey: 'studentId' });
-    StudentModel.hasMany(EnrollmentModel, { foreignKey: 'studentId' });
-    EnrollmentModel.belongsTo(ScheduleModel, { foreignKey: 'scheduleId' });
-    ScheduleModel.hasMany(EnrollmentModel, { foreignKey: 'scheduleId' });
+        // ==============================================
+        // ENROLLMENT ASSOCIATIONS
+        // ==============================================
+        
+        // BSIT Schedule -> Student Enrollments (One-to-Many)
+        BsitScheduleModel.hasMany(StudentEnrollmentModel, { 
+            foreignKey: 'scheduleId',
+            as: 'enrollments'
+        });
+        StudentEnrollmentModel.belongsTo(BsitScheduleModel, { 
+            foreignKey: 'scheduleId',
+            as: 'schedule'
+        });
 
-    // Student Registration associations
-    StudentRegistrationModel.belongsTo(UserModel, { foreignKey: 'userId' });
-    UserModel.hasMany(StudentRegistrationModel, { foreignKey: 'userId' });
+        // ==============================================
+        // REQUEST & NOTIFICATION ASSOCIATIONS
+        // ==============================================
+        
+        // Request -> Notifications (One-to-Many, Optional)
+        RequestModel.hasMany(NotificationModel, {
+            foreignKey: 'requestId',
+            as: 'notifications'
+        });
+        NotificationModel.belongsTo(RequestModel, {
+            foreignKey: 'requestId',
+            as: 'request'
+        });
 
-    // BSIT Curriculum associations
-    BsitCurriculumModel.hasMany(BsitScheduleModel, { foreignKey: 'curriculumId' });
-    BsitScheduleModel.belongsTo(BsitCurriculumModel, { foreignKey: 'curriculumId' });
+        // ==============================================
+        // PAYMENT ASSOCIATIONS
+        // ==============================================
 
-    // Student Enrollment associations
-    StudentEnrollmentModel.belongsTo(StudentModel, { foreignKey: 'studentId' });
-    StudentModel.hasMany(StudentEnrollmentModel, { foreignKey: 'studentId' });
-    StudentEnrollmentModel.belongsTo(BsitScheduleModel, { foreignKey: 'scheduleId' });
-    BsitScheduleModel.hasMany(StudentEnrollmentModel, { foreignKey: 'scheduleId' });
+        // Request -> Payment (One-to-One)
+        RequestModel.hasOne(PaymentModel, {
+            foreignKey: 'requestId',
+            as: 'payment'
+        });
+        PaymentModel.belongsTo(RequestModel, {
+            foreignKey: 'requestId',
+            as: 'request'
+        });
 
-    // Request associations
-    RequestModel.belongsTo(UserModel, { foreignKey: 'studentId', as: 'student' });
-    UserModel.hasMany(RequestModel, { foreignKey: 'studentId', as: 'requests' });
+        // ==============================================
+        // ACTIVITY LOG ASSOCIATIONS
+        // ==============================================
 
-    // Notification associations
-    NotificationModel.belongsTo(UserModel, { foreignKey: 'userId' });
-    UserModel.hasMany(NotificationModel, { foreignKey: 'userId' });
-    NotificationModel.belongsTo(RequestModel, { foreignKey: 'requestId' });
-    RequestModel.hasMany(NotificationModel, { foreignKey: 'requestId' });
+        // User -> Activity Logs (One-to-Many)
+        UserModel.hasMany(ActivityLogModel, {
+            foreignKey: 'userId',
+            as: 'activityLogs'
+        });
+        ActivityLogModel.belongsTo(UserModel, {
+            foreignKey: 'userId',
+            as: 'user'
+        });
 
-    // Login History associations
-    LoginHistoryModel.belongsTo(UserModel, { foreignKey: 'userId' });
-    UserModel.hasMany(LoginHistoryModel, { foreignKey: 'userId' });
+        console.log('✅ Model associations defined successfully.');
+    } catch (error) {
+        console.error('❌ Error defining model associations:', error);
+        throw error;
+    }
 };
 
 // Connect to database and initialize
@@ -179,13 +325,34 @@ export const connectAndInitialize = async () => {
         initializeModels();
         console.log('✅ Models initialized successfully.');
 
+        // Small delay to ensure all models are properly loaded
+        await new Promise(resolve => setTimeout(resolve, 200));
+
+        // Re-check models after delay
+        console.log('🔍 Checking models after initialization...');
+        console.log('UserModel:', !!UserModel);
+        console.log('StudentRegistrationModel:', !!StudentRegistrationModel);
+        console.log('RequestModel:', !!RequestModel);
+        console.log('NotificationModel:', !!NotificationModel);
+        console.log('BsitCurriculumModel:', !!BsitCurriculumModel);
+        console.log('BsitScheduleModel:', !!BsitScheduleModel);
+        console.log('StudentEnrollmentModel:', !!StudentEnrollmentModel);
+
         // Define associations
         defineAssociations();
         console.log('✅ Model associations defined successfully.');
 
-        // Database sync with minimal changes to avoid key limit issues
-        await sequelize.sync({ alter: false }); // Don't alter existing tables to avoid key conflicts
-        console.log('✅ Database tables created/synced successfully.');
+
+
+        // Database sync - ensure all tables exist with correct structure
+        try {
+            await sequelize.sync({ alter: true }); // This will create missing tables and alter existing ones
+            console.log('✅ Database tables created/synced successfully.');
+        } catch (syncError) {
+            console.warn('⚠️ Database sync had issues, but continuing...');
+            console.warn('Sync error:', syncError instanceof Error ? syncError.message : String(syncError));
+            // Continue anyway - the server can still work with existing tables
+        }
 
         const { seedInitialData } = await import('./seedData');
         await seedInitialData();
@@ -241,7 +408,7 @@ export const connectAndInitialize = async () => {
             const bcrypt = require('bcrypt');
             const hashedPassword = await bcrypt.hash('password', 10);
             
-            const newUser = await UserModel.create({
+            await UserModel.create({
                 idNumber: '2022-00037',
                 password: hashedPassword,
                 role: 'student',
@@ -251,24 +418,29 @@ export const connectAndInitialize = async () => {
                 isActive: true
             });
 
-            // Create student record
-            await StudentModel.create({
-                userId: newUser.id,
-                studentNumber: '2022-00037',
-                fullName: 'Doe, John',
-                yearOfEntry: new Date().getFullYear(),
-                studentType: 'First',
-                semesterEntry: 'First',
-                applicationType: 'Freshmen',
-                academicStatus: 'Regular',
-                currentYearLevel: 1,
-                currentSemester: 1,
-                totalUnitsEarned: 0,
-                cumulativeGPA: 0.00,
-                isActive: true
-            });
-            console.log('✅ Sample student user created (2022-00037/password)');
+            // Temporarily skip student record creation since StudentModel is commented out
+            // await StudentModel.create({
+            //     userId: newUser.id,
+            //     studentNumber: '2022-00037',
+            //     fullName: 'Doe, John',
+            //     yearOfEntry: new Date().getFullYear(),
+            //     studentType: 'First',
+            //     semesterEntry: 'First',
+            //     applicationType: 'Freshmen',
+            //     academicStatus: 'Regular',
+            //     currentYearLevel: 1,
+            //     currentSemester: 1,
+            //     totalUnitsEarned: 0,
+            //     cumulativeGPA: 0.00,
+            //     isActive: true
+            // });
+            console.log('✅ Sample student user created (2022-00037/password) - Student record creation skipped');
         }
+
+        // Initialize default settings
+        const { initializeDefaultSettings } = await import('./controllers/settingsController');
+        await initializeDefaultSettings();
+        console.log('✅ Default settings initialized');
 
         console.log('🎉 Database initialization completed successfully!');
         
@@ -294,6 +466,18 @@ export const connectAndInitialize = async () => {
 // Export models for use in other parts of the application
 export {
     UserModel,
+    StudentRegistrationModel,
+    BsitCurriculumModel,
+    BsitScheduleModel,
+    StudentEnrollmentModel,
+    UserSessionModel,
+    RequirementsModel,
+    NotificationModel,
+    RequestModel,
+    PaymentModel,
+    SettingsModel,
+    ActivityLogModel,
+    // Add missing models that are needed by controllers
     StudentModel,
     DepartmentModel,
     CourseModel,
@@ -302,13 +486,6 @@ export {
     SemesterModel,
     ScheduleModel,
     EnrollmentModel,
-    StudentRegistrationModel,
-    BsitCurriculumModel,
-    BsitScheduleModel,
-    StudentEnrollmentModel,
-    UserSessionModel,
-    RequestModel,
-    NotificationModel,
     AccountingModel,
     LoginHistoryModel
 };

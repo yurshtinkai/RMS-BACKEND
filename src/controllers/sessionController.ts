@@ -1,8 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { UserModel, UserSessionModel, LoginHistoryModel } from '../database';
+import { logActivity } from './activityLogController';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 
+/**
+ * Extended Express Request interface with user information
+ */
 interface ExpressRequest extends Request {
     user?: {
         id: number;
@@ -10,35 +14,24 @@ interface ExpressRequest extends Request {
     };
 }
 
-// Generate a secure session token
+/**
+ * Generate a secure session token using crypto
+ * @returns {string} A 64-character hexadecimal token
+ */
 const generateSessionToken = (): string => {
     return crypto.randomBytes(32).toString('hex');
 };
 
-// Helper function to log login/logout events
-const logUserAction = async (userId: number, action: 'login' | 'logout', req: Request): Promise<void> => {
-    try {
-        const ipAddress = req.ip || req.connection.remoteAddress || req.socket.remoteAddress || 
-                         (req.connection as any)?.socket?.remoteAddress || 'unknown';
-        const userAgent = req.get('User-Agent') || 'unknown';
-
-        await LoginHistoryModel.create({
-            userId,
-            action,
-            ipAddress,
-            userAgent
-        });
-    } catch (error) {
-        console.error('Error logging user action:', error);
-        // Don't throw error to avoid breaking the main flow
-    }
-};
-
-// Create a new session for a user
-export const createSession = async (userId: number, expiresInHours: number = 168): Promise<string> => {
+/**
+ * Create a new session for a user
+ * @param {number} userId - The user ID to create session for
+ * @param {number} expiresInHours - Hours until session expires (default: 87600 = 10 years)
+ * @returns {Promise<string>} The generated session token
+ */
+export const createSession = async (userId: number, expiresInHours: number = 87600): Promise<string> => {
     const sessionToken = generateSessionToken();
     const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + expiresInHours); // 168 hours = 7 days
+    expiresAt.setHours(expiresAt.getHours() + expiresInHours);
 
     await UserSessionModel.create({
         userId,
@@ -79,10 +72,18 @@ export const loginAndCreateSession = async (req: Request, res: Response, next: N
         // Create session
         const sessionToken = await createSession(user.id);
 
-        // Log login event
-        await logUserAction(user.id, 'login', req);
+        // Log login event - this is handled by logActivity below
 
         // Return user info and session token
+        // Log successful login activity
+        await logActivity(
+            user.id, 
+            'login', 
+            `User ${user.idNumber} logged in successfully via session`,
+            req,
+            { role: user.role, loginMethod: 'session' }
+        );
+
         res.json({
             message: 'Login successful',
             user: {
@@ -93,7 +94,7 @@ export const loginAndCreateSession = async (req: Request, res: Response, next: N
                 role: user.role
             },
             sessionToken,
-            expiresIn: '24 hours'
+            expiresIn: '10 years'
         });
 
     } catch (error) {
@@ -108,14 +109,25 @@ export const logoutAndDestroySession = async (req: ExpressRequest, res: Response
         const sessionToken = req.cookies?.sessionToken || req.headers['x-session-token'] as string;
         
         if (sessionToken) {
-            // Get user ID before destroying session
+            // Find the session to get user info before destroying
+            // First find the session
             const session = await UserSessionModel.findOne({
                 where: { sessionToken }
             });
 
             if (session) {
-                // Log logout event
-                await logUserAction(session.userId, 'logout', req);
+                // Then get the user separately since we don't have a direct association
+                const user = await UserModel.findByPk(session.userId);
+                if (user) {
+                    // Log logout activity
+                    await logActivity(
+                        session.userId, 
+                        'logout', 
+                        `User ${user.idNumber} logged out`,
+                        req,
+                        { role: user.role }
+                    );
+                }
                 
                 // Destroy session
                 await UserSessionModel.destroy({
@@ -168,24 +180,26 @@ export const refreshSession = async (req: ExpressRequest, res: Response, next: N
             return;
         }
 
-        // Check if session expires within the next 24 hours
+        // Check if session expires within the next 30 days
         const now = new Date();
-        const expiresIn24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+        const expiresIn30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
         
-        if (session.expiresAt <= expiresIn24Hours) {
-            // Extend session by 7 days
+        if (session.expiresAt <= expiresIn30Days) {
+            // Extend session by 10 years
             const newExpiresAt = new Date();
-            newExpiresAt.setHours(newExpiresAt.getHours() + 168);
+            newExpiresAt.setHours(newExpiresAt.getHours() + 87600);
             
             await session.update({ expiresAt: newExpiresAt });
             
             res.json({
                 message: 'Session refreshed',
+                sessionToken: sessionToken, // Return the same session token
                 expiresAt: newExpiresAt
             });
         } else {
             res.json({
                 message: 'Session is still valid',
+                sessionToken: sessionToken, // Return the same session token
                 expiresAt: session.expiresAt
             });
         }

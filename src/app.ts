@@ -24,7 +24,12 @@ import bsitCurriculumRoutes from './routes/bsitCurriculumRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import photoRoutes from './routes/photoRoutes';
 import requirementsRoutes from './routes/requirementsRoutes';
-import accountingRoutes from './routes/accountingRoutes';
+
+import studentDocumentRoutes from './routes/studentDocumentRoutes';
+import paymentRoutes from './routes/paymentRoutes';
+import settingsRoutes from './routes/settingsRoutes';
+import activityLogRoutes from './routes/activityLogRoutes';
+
 
 dotenv.config();
 
@@ -57,7 +62,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve static files from the project's root 'uploads' directory
-app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+app.use('/api/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
 // Health check endpoint for Render
 app.get('/health', (req: Request, res: Response) => {
@@ -76,7 +81,6 @@ app.use('/api/notifications', notificationRoutes);
 // Add the new registration route
 app.use('/api/register', registrationRoutes);
 //balance
-app.use('/api/accounting', accountingRoutes);
 
 // Student enrollment routes (for student dashboard) - register BEFORE studentRoutes to avoid conflicts
 app.use('/api/students', enrollmentRoutes);
@@ -93,6 +97,10 @@ app.use('/api/bsit-curriculum', bsitCurriculumRoutes);
 app.use('/api/admin/dashboard', dashboardRoutes);
 app.use('/api/photos', photoRoutes);
 app.use('/api/requirements', requirementsRoutes);
+app.use('/api/students', studentDocumentRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/activity-logs', activityLogRoutes);
 
 // --- Error Handling Middleware ---
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
