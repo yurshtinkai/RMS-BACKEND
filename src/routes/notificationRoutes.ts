@@ -1,5 +1,5 @@
 import express from 'express';
-import { getMyNotifications, markAllAsRead, clearAllNotifications, getNotificationsByStudentId } from '../controllers/notificationController';
+import { getMyNotifications, markAllAsRead, markNotificationAsRead, clearAllNotifications, getNotificationsByStudentId } from '../controllers/notificationController';
 import { studentSessionAuthMiddleware, adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
@@ -12,6 +12,9 @@ router.get('/student/:studentId', adminSessionAuthMiddleware, getNotificationsBy
 
 // Route to mark all notifications as read
 router.patch('/read', studentSessionAuthMiddleware, markAllAsRead);
+
+// Route to mark a specific notification as read
+router.patch('/:id/read', studentSessionAuthMiddleware, markNotificationAsRead);
 router.delete('/', studentSessionAuthMiddleware, clearAllNotifications);
 
 export default router;

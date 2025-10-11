@@ -33,7 +33,7 @@ export const initActivityLog = (sequelize: Sequelize): typeof ActivityLog => {
                 primaryKey: true,
             },
             userId: {
-                type: DataTypes.INTEGER,
+                type: DataTypes.INTEGER.UNSIGNED,
                 allowNull: false,
                 comment: 'ID of the user who performed the action'
             },

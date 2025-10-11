@@ -3,7 +3,6 @@ import { Model, DataTypes, Sequelize } from 'sequelize';
 export interface StudentRegistrationAttributes {
     id: number;
     userId: number;
-    studentId: string;
     
     // Basic Information
     firstName: string;
@@ -99,7 +98,6 @@ export interface StudentRegistrationCreationAttributes extends Omit<StudentRegis
 export class StudentRegistration extends Model<StudentRegistrationAttributes, StudentRegistrationCreationAttributes> implements StudentRegistrationAttributes {
     public id!: number;
     public userId!: number;
-    public studentId!: string;
     
     // Basic Information
     public firstName!: string;
@@ -204,10 +202,6 @@ export const initStudentRegistration = (sequelize: Sequelize) => {
                 model: 'users',
                 key: 'id'
             }
-        },
-        studentId: {
-            type: DataTypes.STRING(20),
-            allowNull: false,
         },
         
         // Basic Information

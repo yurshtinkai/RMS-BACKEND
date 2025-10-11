@@ -39,6 +39,7 @@ export const initCourse = (sequelize: Sequelize) => {
         code: {
             type: DataTypes.STRING(20),
             allowNull: false,
+            unique: true // **FIX:** Ensures course codes are unique
         },
         name: {
             type: DataTypes.STRING(100),

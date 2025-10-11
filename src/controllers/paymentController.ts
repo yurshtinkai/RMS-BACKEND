@@ -151,14 +151,7 @@ export const processPayment = async (req: ExpressRequest, res: Response, next: N
             isRead: false
         });
 
-        // Create notification for student
-        await NotificationModel.create({
-            userId: request.studentId,
-            type: 'payment_confirmed',
-            message: `Your payment of ₱${amount} for ${request.documentType} has been confirmed. Your request is now being processed.`,
-            requestId: requestId,
-            isRead: false
-        });
+        // Note: Removed student notification for payment confirmation as requested
 
         res.json({
             success: true,

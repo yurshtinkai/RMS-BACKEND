@@ -39,6 +39,7 @@ export const initSemester = (sequelize: Sequelize) => {
         code: {
             type: DataTypes.STRING(10),
             allowNull: false,
+            unique: true // **FIX:** Ensures semester codes are unique
         },
         description: {
             type: DataTypes.STRING(200),
@@ -61,4 +62,4 @@ export const initSemester = (sequelize: Sequelize) => {
         tableName: 'semesters',
         sequelize: sequelize,
     });
-}; 
+};

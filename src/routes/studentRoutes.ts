@@ -2,7 +2,7 @@ import express from 'express';
 import { getMyBalance } from '../controllers/accountingController';
 import {
     createAndEnrollStudent,
-    getRegistrationStatus,
+    // getRegistrationStatus,
     getAllStudents,
     getStudentDetails,
     updateStudent,
@@ -16,7 +16,9 @@ import {
     searchUserByIdNumber,
     updateStudentRegistration,
     updateApprovedRegistrationsToEnrolled,
-    getStudentBalance
+    getStudentBalance,
+    checkDuplicateIdNumber,
+    checkDuplicateFullName
 } from '../controllers/studentController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { studentSessionAuthMiddleware, adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
@@ -31,6 +33,11 @@ router.get('/debug', authMiddleware, debugStudentRegistration);
 
 // Admin routes for student management
 router.get('/', adminSessionAuthMiddleware, getAllStudents);
+
+// Get current student profile (requires session authentication) - MUST be before /:id route
+router.get('/profile', studentSessionAuthMiddleware, getCurrentStudentProfile);
+
+// Admin routes that use /:id parameter - MUST be after specific routes like /profile
 router.get('/:id', adminSessionAuthMiddleware, getStudentDetails);
 router.put('/:id', adminSessionAuthMiddleware, updateStudent);
 router.delete('/:id', adminSessionAuthMiddleware, deleteStudent);
@@ -40,9 +47,6 @@ router.post('/create-and-enroll', adminSessionAuthMiddleware, createAndEnrollStu
 
 // Complete student registration with permanent data (requires session authentication)
 router.post('/complete-registration', studentSessionAuthMiddleware, completeStudentRegistration);
-
-// Get current student profile (requires session authentication)
-router.get('/profile', studentSessionAuthMiddleware, getCurrentStudentProfile);
 
 // Get student balance (requires session authentication)
 router.get('/me/balance', studentSessionAuthMiddleware, getStudentBalance);
@@ -61,5 +65,11 @@ router.put('/registration/:userId', adminSessionAuthMiddleware, updateStudentReg
 
 // Update all approved registrations to enrolled status (admin only)
 router.put('/update-registration-statuses', adminSessionAuthMiddleware, updateApprovedRegistrationsToEnrolled);
+
+// Check for duplicate ID number (no auth required for registration form)
+router.get('/check-duplicate-id/:idNumber', checkDuplicateIdNumber);
+
+// Check for duplicate full name (no auth required for registration form)
+router.post('/check-duplicate-name', checkDuplicateFullName);
 
 export default router;

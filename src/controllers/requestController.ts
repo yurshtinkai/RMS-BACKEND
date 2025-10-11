@@ -54,7 +54,8 @@ export const createRequest = async (req: ExpressRequest, res: Response, next: Ne
             purpose,
             status: 'pending',
             notes: '',
-            filePath: req.files ? (req.files as Express.Multer.File[]).map(file => file.filename) : []
+            filePath: req.files ? (req.files as Express.Multer.File[]).map(file => file.filename) : [],
+            initiatedBy: studentId ? 'registrar' : 'student' // Track who initiated the request
         });
 
         // Create notification for admin
@@ -172,8 +173,13 @@ export const updateRequestStatus = async (req: ExpressRequest, res: Response, ne
 export const getRequestsByStudentId = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { studentId } = req.params;
+        // Return ALL requests for the student, whether initiated online by the student
+        // or created by the registrar during walk-in. This enables the student details
+        // page to show the full request history.
         const requests = await RequestModel.findAll({
-            where: { studentId: parseInt(studentId, 10) },
+            where: { 
+                studentId: parseInt(studentId, 10)
+            },
             order: [['createdAt', 'DESC']]
         });
         res.json(requests);
@@ -301,11 +307,20 @@ export const requestDocumentFromAccounting = async (req: ExpressRequest, res: Re
             return;
         }
 
+        // Guard: must be pending
+        if (request.status !== 'pending') {
+            res.status(400).json({ message: 'Only pending requests can be forwarded to accounting.' });
+            return;
+        }
+
         // Update request status to payment_required
         request.status = 'payment_required';
         request.amount = amount;
         request.requestedBy = registrarId;
         request.requestedAt = new Date();
+        // IMPORTANT: Do NOT change initiatedBy here.
+        // If the request was created online by the student, it should remain 'student'
+        // so it continues to appear in the online Request Management view.
         await request.save();
 
         // Create notification for accounting
@@ -317,11 +332,11 @@ export const requestDocumentFromAccounting = async (req: ExpressRequest, res: Re
             isRead: false
         });
 
-        // Create notification for student
+        // Create notification for student about payment requirement
         await NotificationModel.create({
             userId: request.studentId,
             type: 'payment_required',
-            message: `Your ${request.documentType} request requires payment of ₱${amount}. Please proceed to the accounting office.`,
+            message: `Payment required for your ${request.documentType} request. Please proceed to accounting to pay ₱${amount}.`,
             requestId: request.id,
             isRead: false
         });
@@ -351,33 +366,46 @@ export const approveRequest = async (req: ExpressRequest, res: Response, next: N
         const { notes } = req.body;
         const registrarId = req.user?.idNumber || 'Unknown';
 
+        console.log('🔍 approveRequest called for ID:', id);
+        console.log('🔍 registrarId:', registrarId);
+
         const request = await RequestModel.findByPk(id, {
             include: [
                 {
                     model: UserModel,
                     as: 'student',
                     attributes: ['id', 'firstName', 'lastName', 'idNumber']
-                },
-                {
-                    model: PaymentModel,
-                    as: 'payment'
                 }
+                // Temporarily removing PaymentModel include to debug
+                // {
+                //     model: PaymentModel,
+                //     as: 'payment'
+                // }
             ]
         });
 
+        console.log('🔍 Request found:', request ? 'YES' : 'NO');
+        if (request) {
+            console.log('🔍 Request status:', request.status);
+            console.log('🔍 Request ID:', request.id);
+            console.log('🔍 Request studentId:', request.studentId);
+        }
+
         if (!request) {
+            console.log('❌ Request not found');
             res.status(404).json({ message: 'Request not found.' });
             return;
         }
 
         if (request.status !== 'payment_approved') {
+            console.log('❌ Status check failed. Expected: payment_approved, Got:', request.status);
             res.status(400).json({ 
-                message: 'Request must be payment approved before final approval.' 
+                message: `Request must be payment approved before final approval. Current status: ${request.status}` 
             });
             return;
         }
 
-        // Update request status
+        // Update request status to approved but keep it ready for document editing
         request.status = 'approved';
         request.approvedBy = registrarId;
         request.approvedAt = new Date();
@@ -401,10 +429,12 @@ export const approveRequest = async (req: ExpressRequest, res: Response, next: N
             data: request
         });
     } catch (error) {
-        console.error('Error approving request:', error);
+        console.error('❌ Error approving request:', error);
+        console.error('❌ Error stack:', (error as Error).stack);
         res.status(500).json({
             success: false,
-            message: 'Failed to approve request'
+            message: 'Failed to approve request',
+            error: (error as Error).message
         });
     }
 };

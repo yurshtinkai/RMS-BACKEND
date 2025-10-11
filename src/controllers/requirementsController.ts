@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import asyncHandler from '../utils/asyncHandler';
-import { sequelize, RequirementsModel, UserModel } from '../database';
+import { sequelize, RequirementsModel, UserModel, StudentModel } from '../database';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
@@ -12,8 +12,10 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
   console.log('🔍 Requirements controller - Request file:', req.file);
   console.log('🔍 Requirements controller - Request params:', req.params);
   
-  const { idNo } = req.params;
-  const { requirementType } = req.body;
+  // Accept student identifier from body (preferred) or params for flexibility
+  const { studentId: bodyStudentId, requirementType } = req.body as any;
+  const { idNo: paramsIdNo } = req.params as any;
+  const idNo = bodyStudentId || paramsIdNo;
   const documentFile = req.file;
 
   if (!documentFile) {
@@ -40,8 +42,8 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
     const studentId = user.id; // This is the actual database ID
     console.log(`🔍 Requirements controller - Found user with ID: ${studentId} for idNumber: ${idNo}`);
 
-    // Configure upload directory for requirements documents
-    const UPLOAD_DIR = path.join(__dirname, '../../uploads/requirements');
+    // Configure upload directory for requirements documents under project root uploads
+    const UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'requirements');
     
     // Ensure upload directory exists
     if (!fs.existsSync(UPLOAD_DIR)) {
@@ -106,6 +108,12 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
   } catch (error) {
     console.error('❌ Requirements controller - Error uploading document:', error);
     console.error('❌ Requirements controller - Error stack:', error instanceof Error ? error.stack : 'No stack trace');
+    
+    // Clean up uploaded file if database operation failed
+    if (documentFile && documentFile.path && fs.existsSync(documentFile.path)) {
+      fs.unlinkSync(documentFile.path);
+    }
+    
     res.status(500).json({ message: 'Failed to upload document' });
   }
 });
@@ -192,80 +200,78 @@ export const getRequirementsStatus = asyncHandler(async (req: Request, res: Resp
   console.log('🔍 Requirements controller - getRequirementsStatus called');
   console.log('🔍 Requirements controller - Request params:', req.params);
   
-  const { idNo } = req.params;
+  // GET requests may not have a body; guard against undefined
+  const safeBody: any = (req as any).body || {};
+  const bodyStudentId = safeBody.studentId;
+  const { idNo: paramsIdNo } = req.params as any;
+  const idNoOrUserId = bodyStudentId || paramsIdNo;
 
-  if (!idNo) {
-    console.log('❌ Requirements controller - No student ID provided');
+  if (!idNoOrUserId) {
+    console.log('❌ Requirements controller - No student identifier provided');
     return res.status(400).json({ message: 'Student ID is required' });
   }
 
   try {
-    // First, find the user by their idNumber
-    const user = await UserModel.findOne({
-      where: { idNumber: idNo }
-    });
+    // Resolve to user record
+    let userIdNumber = String(idNoOrUserId);
+    let userRecord = await UserModel.findOne({ where: { idNumber: userIdNumber } });
 
-    if (!user) {
-      console.log(`❌ Requirements controller - User not found with idNumber: ${idNo}`);
+    // If not found by idNumber but looks numeric, try as primary key
+    if (!userRecord && /^[0-9]+$/.test(userIdNumber)) {
+      const userPk = parseInt(userIdNumber, 10);
+      userRecord = await UserModel.findByPk(userPk);
+    }
+
+    if (!userRecord) {
+      console.log('❌ Requirements controller - Student not found for identifier:', idNoOrUserId);
       return res.status(404).json({ message: 'Student not found' });
     }
 
-    const studentId = user.id; // This is the actual database ID
-    console.log(`🔍 Requirements controller - Found user with ID: ${studentId} for idNumber: ${idNo}`);
+    const studentDbId = userRecord.id;
 
-    // Query the requirements table for this student
-    const requirements = await RequirementsModel.findAll({
-      where: {
-        studentId: studentId
-      }
+    // Fetch requirement documents for this student
+    const records = await RequirementsModel.findAll({
+      where: { studentId: studentDbId },
+      order: [['submittedAt', 'DESC']]
     });
-    
-    // Create a map of requirement types and their status
-    const requirementsMap = {
+
+    const requirementsMap: Record<'psa' | 'validId' | 'form137' | 'idPicture', boolean> = {
       psa: false,
       validId: false,
       form137: false,
       idPicture: false
     };
-    
-    // Update the map based on what's in the database
-    requirements.forEach((req: any) => {
-      if (req.requirementType in requirementsMap) {
-        requirementsMap[req.requirementType as keyof typeof requirementsMap] = req.isSubmitted;
-      }
-    });
-    
-    const submittedCount = Object.values(requirementsMap).filter(Boolean).length;
-    const pendingCount = Object.values(requirementsMap).filter(v => !v).length;
-    
-    // Get detailed information for submitted requirements
-    const requirementsDetails: { [key: string]: any } = {};
-    requirements.forEach((req: any) => {
-      if (req.isSubmitted) {
-        // Ensure the documentUrl is in the correct format
-        let documentUrl = req.filePath;
-        if (documentUrl && !documentUrl.startsWith('/api/')) {
-          // Convert old format to new format if needed
-          documentUrl = documentUrl.replace('/uploads/', '/api/uploads/');
+
+    const requirementsDetails: Record<string, any> = {};
+    for (const rec of records as any[]) {
+      const type = rec.requirementType as keyof typeof requirementsMap;
+      if (type in requirementsMap) {
+        requirementsMap[type] = !!rec.isSubmitted || rec.status === 'submitted' || rec.status === 'verified' || rec.status === 'approved';
+        // Normalize URL to /api/uploads
+        let documentUrl = rec.filePath;
+        if (documentUrl && !String(documentUrl).startsWith('/api/')) {
+          documentUrl = String(documentUrl).replace('/uploads/', '/api/uploads/');
         }
-        
-        requirementsDetails[req.requirementType] = {
-          fileName: req.fileName,
-          documentUrl: documentUrl,
-          fileSize: req.fileSize,
-          uploadedAt: req.submittedAt,
-          status: req.status
+        requirementsDetails[type] = {
+          fileName: rec.fileName,
+          documentUrl,
+          fileSize: rec.fileSize,
+          uploadedAt: rec.submittedAt || rec.createdAt,
+          status: rec.status
         };
       }
-    });
+    }
 
-    console.log('✅ Requirements controller - Successfully fetched requirements status for student:', idNo);
+    const submittedCount = Object.values(requirementsMap).filter(Boolean).length;
+    const pendingCount = 4 - submittedCount;
+
+    console.log('✅ Requirements controller - Successfully fetched requirements status for student:', userRecord.idNumber);
     res.status(200).json({
-      studentId: idNo,
+      studentId: userRecord.idNumber,
       requirements: requirementsMap,
+      requirementsDetails,
       submittedCount,
-      pendingCount,
-      requirementsDetails
+      pendingCount
     });
   } catch (error) {
     console.error('❌ Requirements controller - Error fetching requirements status:', error);
@@ -279,17 +285,93 @@ export const updateRequirementStatus = asyncHandler(async (req: Request, res: Re
   console.log('🔍 Requirements controller - updateRequirementStatus called');
   console.log('🔍 Requirements controller - Request body:', req.body);
   
-  const { studentId, requirementType, status } = req.body;
+  const { studentId, requirementType, status, remarks, reviewedBy } = req.body;
 
-  if (!studentId || !requirementType || status === undefined) {
+  if (!studentId || !requirementType || !status) {
     console.log('❌ Requirements controller - Missing required fields for status update');
     return res.status(400).json({ message: 'Student ID, requirement type, and status are required' });
   }
 
+  // Validate status
+  const validStatuses = ['pending', 'approved', 'rejected'];
+  if (!validStatuses.includes(status)) {
+    console.log('❌ Requirements controller - Invalid status');
+    return res.status(400).json({ message: 'Invalid status. Must be pending, approved, or rejected' });
+  }
+
   try {
-    // For now, just return success since we don't have a requirements table yet
-    // In a real implementation, you'd update the requirements table
+    // Check if student exists - first try to find by student number, then by ID
+    let student = null;
     
+    // First, try to find by student number (if studentId is a string like "2022-00242")
+    if (isNaN(parseInt(studentId))) {
+      // Find student by joining with users table to get idNumber
+      const studentWithUser = await StudentModel.findOne({
+        include: [{
+          model: UserModel,
+          where: { idNumber: studentId }
+        }]
+      });
+      student = studentWithUser;
+    } else {
+      // If it's a number, try to find by ID
+      student = await StudentModel.findByPk(parseInt(studentId));
+    }
+    
+    // If student not found in StudentModel, check if user exists in UserModel
+    if (!student) {
+      console.log('🔍 Student not found in StudentModel, checking UserModel for:', studentId);
+      
+      let user = null;
+      if (isNaN(parseInt(studentId))) {
+        // Search by idNumber in UserModel
+        user = await UserModel.findOne({
+          where: { idNumber: studentId }
+        });
+      } else {
+        // Search by ID in UserModel
+        user = await UserModel.findByPk(parseInt(studentId));
+      }
+      
+      if (user) {
+        console.log('✅ User found in UserModel, creating StudentModel record for:', user.idNumber);
+        
+        // Create a basic student record
+        student = await StudentModel.create({
+          userId: user.id,
+          courseId: null,
+          studentRegistrationId: null
+        });
+        
+        console.log('✅ Student record created successfully');
+      } else {
+        console.log('❌ Requirements controller - User not found for ID:', studentId);
+        return res.status(404).json({ message: 'Student not found' });
+      }
+    }
+
+    // Find the document
+    const document = await RequirementsModel.findOne({
+      where: {
+        studentId: student.id, // Use the actual student database ID
+        requirementType: requirementType
+      }
+    });
+
+    if (!document) {
+      console.log('❌ Requirements controller - Document not found');
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    // Update the document status
+    await document.update({
+      status: status,
+      verifiedAt: new Date(),
+      // verifiedBy column likely disallows null; only set when provided
+      ...(reviewedBy ? { verifiedBy: parseInt(reviewedBy) } : {}),
+      notes: remarks || null
+    });
+
     console.log(`✅ Requirements controller - Requirement status updated for student ${studentId}, type: ${requirementType}, status: ${status}`);
     
     console.log('✅ Requirements controller - Sending success response for status update');
@@ -297,7 +379,10 @@ export const updateRequirementStatus = asyncHandler(async (req: Request, res: Re
       message: 'Requirement status updated successfully',
       studentId,
       requirementType,
-      status
+      status,
+      verifiedAt: document.verifiedAt,
+      verifiedBy: document.verifiedBy,
+      notes: document.notes
     });
   } catch (error) {
     console.error('❌ Requirements controller - Error updating requirement status:', error);
@@ -368,5 +453,39 @@ export const verifyRequirement = asyncHandler(async (req: Request, res: Response
     console.error('❌ Requirements controller - Error updating requirement status:', error);
     console.error('❌ Requirements controller - Error stack:', error instanceof Error ? error.stack : 'No stack trace');
     res.status(500).json({ message: 'Failed to update requirement status' });
+  }
+});
+
+// Admin: Get all submitted requirement documents
+export const getAllDocuments = asyncHandler(async (req: Request, res: Response) => {
+  console.log('🔍 Requirements controller - getAllDocuments called');
+  try {
+    const documents = await RequirementsModel.findAll({
+      order: [['submittedAt', 'DESC']]
+    });
+    res.status(200).json({ documents });
+  } catch (error) {
+    console.error('❌ Requirements controller - Error fetching documents:', error);
+    res.status(500).json({ message: 'Failed to fetch documents' });
+  }
+});
+
+// Admin: Get a single document by ID
+export const getDocumentById = asyncHandler(async (req: Request, res: Response) => {
+  console.log('🔍 Requirements controller - getDocumentById called');
+  const { documentId } = req.params;
+  if (!documentId) {
+    return res.status(400).json({ message: 'Document ID is required' });
+  }
+  try {
+    // Try RequirementsModel first since uploads are stored there
+    let document = await RequirementsModel.findByPk(documentId as any);
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+    res.status(200).json({ document });
+  } catch (error) {
+    console.error('❌ Requirements controller - Error fetching document:', error);
+    res.status(500).json({ message: 'Failed to fetch document' });
   }
 });

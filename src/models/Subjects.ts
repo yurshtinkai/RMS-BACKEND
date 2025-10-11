@@ -1,12 +1,11 @@
 import { Model, DataTypes, Sequelize } from 'sequelize';
 
-export interface BsitCurriculumAttributes {
+export interface SubjectsAttributes {
     id: number;
     courseCode: string;
     courseDescription: string;
     units: number;
     yearLevel: string;
-    semester: string;
     courseType: 'Lecture' | 'Laboratory' | 'Both';
     prerequisites?: string;
     isActive: boolean;
@@ -14,15 +13,14 @@ export interface BsitCurriculumAttributes {
     updatedAt: Date;
 }
 
-export interface BsitCurriculumCreationAttributes extends Omit<BsitCurriculumAttributes, 'id' | 'createdAt' | 'updatedAt'> {}
+export interface SubjectsCreationAttributes extends Omit<SubjectsAttributes, 'id' | 'createdAt' | 'updatedAt'> {}
 
-export class BsitCurriculum extends Model<BsitCurriculumAttributes, BsitCurriculumCreationAttributes> implements BsitCurriculumAttributes {
+export class Subjects extends Model<SubjectsAttributes, SubjectsCreationAttributes> implements SubjectsAttributes {
     public id!: number;
     public courseCode!: string;
     public courseDescription!: string;
     public units!: number;
     public yearLevel!: string;
-    public semester!: string;
     public courseType!: 'Lecture' | 'Laboratory' | 'Both';
     public prerequisites?: string;
     public isActive!: boolean;
@@ -30,8 +28,8 @@ export class BsitCurriculum extends Model<BsitCurriculumAttributes, BsitCurricul
     public readonly updatedAt!: Date;
 }
 
-export const initBsitCurriculum = (sequelize: Sequelize) => {
-    BsitCurriculum.init({
+export const initSubjects = (sequelize: Sequelize) => {
+    Subjects.init({
         id: {
             type: DataTypes.INTEGER.UNSIGNED,
             autoIncrement: true,
@@ -42,7 +40,8 @@ export const initBsitCurriculum = (sequelize: Sequelize) => {
             allowNull: false,
         },
         courseDescription: {
-            type: DataTypes.TEXT,
+            // **FIX: Changed TEXT to STRING to allow indexing.**
+            type: DataTypes.STRING, 
             allowNull: false,
         },
         units: {
@@ -51,10 +50,6 @@ export const initBsitCurriculum = (sequelize: Sequelize) => {
         },
         yearLevel: {
             type: DataTypes.STRING(10),
-            allowNull: false,
-        },
-        semester: {
-            type: DataTypes.STRING(20),
             allowNull: false,
         },
         courseType: {
@@ -81,14 +76,14 @@ export const initBsitCurriculum = (sequelize: Sequelize) => {
             defaultValue: DataTypes.NOW,
         },
     }, {
-        tableName: 'bsit_curriculum',
+        tableName: 'subjects',
         sequelize: sequelize,
         timestamps: true,
         indexes: [
             {
-                name: 'unique_course_year_sem',
+                name: 'unique_course_year_type',
                 unique: true,
-                fields: ['courseCode', 'yearLevel', 'semester']
+                fields: ['courseCode', 'yearLevel', 'courseType']
             }
         ]
     });

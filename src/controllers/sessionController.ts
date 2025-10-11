@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { UserModel, UserSessionModel, LoginHistoryModel } from '../database';
+import { UserModel, UserSessionModel, ActivityLogModel } from '../database';
 import { logActivity } from './activityLogController';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
@@ -220,8 +220,12 @@ export const getLoginHistory = async (req: ExpressRequest, res: Response, next: 
         const { page = 1, limit = 50 } = req.query;
         const offset = (Number(page) - 1) * Number(limit);
 
-        const history = await LoginHistoryModel.findAndCountAll({
-            where: { userId: req.user.id },
+        // Use ActivityLogModel instead of LoginHistoryModel
+        const history = await ActivityLogModel.findAndCountAll({
+            where: { 
+                userId: req.user.id,
+                action: ['login', 'logout'] // Only get login and logout actions
+            },
             order: [['createdAt', 'DESC']],
             limit: Number(limit),
             offset: offset
@@ -242,7 +246,8 @@ export const getLoginHistory = async (req: ExpressRequest, res: Response, next: 
                 hour12: true
             }),
             ipAddress: record.ipAddress,
-            userAgent: record.userAgent
+            userAgent: record.userAgent,
+            description: record.description
         }));
 
         res.json({
@@ -275,8 +280,11 @@ export const getStudentLoginHistory = async (req: ExpressRequest, res: Response,
             return;
         }
 
-        const history = await LoginHistoryModel.findAndCountAll({
-            where: { userId: studentId },
+        const history = await ActivityLogModel.findAndCountAll({
+            where: { 
+                userId: studentId,
+                action: ['login', 'logout'] // Only get login and logout actions
+            },
             order: [['createdAt', 'DESC']],
             limit: Number(limit),
             offset: offset
@@ -297,7 +305,8 @@ export const getStudentLoginHistory = async (req: ExpressRequest, res: Response,
                 hour12: true
             }),
             ipAddress: record.ipAddress,
-            userAgent: record.userAgent
+            userAgent: record.userAgent,
+            description: record.description
         }));
 
         res.json({

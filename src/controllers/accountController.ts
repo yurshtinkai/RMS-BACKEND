@@ -2,10 +2,11 @@ import { Request as ExpressRequest, Response, NextFunction } from 'express';
 import { 
     UserModel, 
     StudentRegistrationModel,
-    BsitCurriculumModel,
-    StudentEnrollmentModel
+    SubjectsModel,
+    StudentEnrollmentModel,
+    sequelize
 } from '../database';
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 
 // Helper function to generate a new random password
 const generatePassword = (length: number = 6): string => {
@@ -20,7 +21,7 @@ export const getAllStudentAccounts = async (req: ExpressRequest, res: Response, 
         // Get query parameters for filtering
         const { schoolYear, semester } = req.query;
         console.log('Filter parameters:', { schoolYear, semester });
-        console.log('📊 Available models:', { UserModel: !!UserModel, StudentRegistrationModel: !!StudentRegistrationModel, BsitCurriculumModel: !!BsitCurriculumModel, StudentEnrollmentModel: !!StudentEnrollmentModel });
+        console.log('📊 Available models:', { UserModel: !!UserModel, StudentRegistrationModel: !!StudentRegistrationModel, SubjectsModel: !!SubjectsModel, StudentEnrollmentModel: !!StudentEnrollmentModel });
         
         // Only fetch students who have completed their registration form
         const students = await UserModel.findAll({
@@ -92,13 +93,20 @@ export const getAllStudentAccounts = async (req: ExpressRequest, res: Response, 
                 registrationDate = new Date(registration.createdAt).toISOString().split('T')[0];
                 
                 // Calculate total units from curriculum
-                const curriculum = await BsitCurriculumModel.findAll({
-                    where: {
-                        yearLevel: registration.yearLevel,
-                        semester: registration.semester,
-                        isActive: true
-                    }
-                });
+                // Get curriculum through schedules table since semester is now in schedules
+                const curriculumQuery = `
+                    SELECT DISTINCT sub.*
+                    FROM subjects sub
+                    LEFT JOIN schedules s ON sub.id = s.subjectId
+                    LEFT JOIN semesters sem ON s.semesterId = sem.id
+                    WHERE sub.yearLevel = ? 
+                        AND sub.isActive = true
+                `;
+                
+                const curriculum = await sequelize.query(curriculumQuery, {
+                    replacements: [registration.yearLevel],
+                    type: QueryTypes.SELECT
+                }) as any[];
                 totalUnits = curriculum.reduce((sum, course) => sum + course.units, 0);
             }
 

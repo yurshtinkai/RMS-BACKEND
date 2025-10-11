@@ -12,6 +12,7 @@ export class Request extends Model {
     public amount?: number;
     public requestedBy?: string; // Registrar who requested the document
     public requestedAt?: Date;
+    public initiatedBy!: 'student' | 'registrar'; // Who initiated the request
     public approvedBy?: string; // Registrar who approved the request
     public approvedAt?: Date;
     public printedAt?: Date;
@@ -60,6 +61,11 @@ export const initRequest = (sequelize: Sequelize) => {
         requestedBy: {
             type: DataTypes.STRING(100),
             allowNull: true,
+        },
+        initiatedBy: {
+            type: DataTypes.ENUM('student', 'registrar'),
+            defaultValue: 'student',
+            allowNull: false,
         },
         requestedAt: {
             type: DataTypes.DATE,

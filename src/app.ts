@@ -29,6 +29,8 @@ import studentDocumentRoutes from './routes/studentDocumentRoutes';
 import paymentRoutes from './routes/paymentRoutes';
 import settingsRoutes from './routes/settingsRoutes';
 import activityLogRoutes from './routes/activityLogRoutes';
+import semesterRoutes from './routes/semesterRoutes';
+import curriculumRoutes from './routes/curriculumRoutes';
 
 
 dotenv.config();
@@ -97,21 +99,40 @@ app.use('/api/bsit-curriculum', bsitCurriculumRoutes);
 app.use('/api/admin/dashboard', dashboardRoutes);
 app.use('/api/photos', photoRoutes);
 app.use('/api/requirements', requirementsRoutes);
+app.use('/api/semesters', semesterRoutes);
+app.use('/api/curriculum', curriculumRoutes);
 app.use('/api/students', studentDocumentRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/activity-logs', activityLogRoutes);
 
 // --- Error Handling Middleware ---
-const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+const errorHandlerMiddleware = (err: any, req: Request, res: Response, next: NextFunction): void => {
     console.error("An error occurred:", err.message);
+    
+    // Handle multer errors specifically
+    if ((err as any).code === 'LIMIT_FILE_SIZE') {
+        res.status(400).json({ message: 'File too large. Maximum size is 5MB.' });
+        return;
+    }
+    
+    if ((err as any).code === 'LIMIT_UNEXPECTED_FILE') {
+        res.status(400).json({ message: 'Unexpected field name in file upload.' });
+        return;
+    }
+    
+    if (err && err.message && err.message.includes('File upload only supports')) {
+        res.status(400).json({ message: err.message });
+        return;
+    }
+    
     if (res.headersSent) {
         return next(err);
     }
     res.status(500).json({ message: err.message || 'An internal server error occurred.' });
 };
 
-app.use(errorHandler);
+app.use(errorHandlerMiddleware);
 
 
 const startServer = async () => {

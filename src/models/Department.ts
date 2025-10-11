@@ -31,6 +31,7 @@ export const initDepartment = (sequelize: Sequelize) => {
         code: {
             type: DataTypes.STRING(10),
             allowNull: false,
+            unique: true // **FIX:** Ensures department codes are unique
         },
         name: {
             type: DataTypes.STRING(100),
@@ -49,4 +50,4 @@ export const initDepartment = (sequelize: Sequelize) => {
         tableName: 'departments',
         sequelize: sequelize,
     });
-}; 
+};

@@ -1,13 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 import { 
     UserModel, 
     sequelize,
     StudentRegistrationModel,
-    BsitCurriculumModel,
-    BsitScheduleModel,
-    StudentEnrollmentModel
+    StudentModel,
+    SubjectsModel,
+    SchedulesModel,
+    StudentEnrollmentModel,
+    CourseModel
 } from '../database';
+import { updateScheduleEnrollmentCount } from './scheduleController';
 
 interface ExpressRequest extends Request {
     user?: {
@@ -15,6 +18,128 @@ interface ExpressRequest extends Request {
         role: 'student' | 'admin' | 'accounting';
     };
 }
+
+// Helper function to enroll student in subjects based on year level and semester
+const enrollStudentInSubjects = async (studentId: number, yearLevel: string, semester: string): Promise<void> => {
+    try {
+        console.log(`🎓 Enrolling student ${studentId} in subjects for ${yearLevel} Year, ${semester} Semester`);
+        
+        // Convert year level and semester to match database format
+        const yearLevelMap: { [key: string]: string } = {
+            '1st': '1st Year',
+            '2nd': '2nd Year', 
+            '3rd': '3rd Year',
+            '4th': '4th Year',
+            '1': '1st Year',
+            '2': '2nd Year',
+            '3': '3rd Year',
+            '4': '4th Year'
+        };
+        
+        const semesterMap: { [key: string]: string } = {
+            '1st': 'First Semester',
+            '2nd': 'Second Semester',
+            'Summer': 'Summer',
+            '1': 'First Semester',
+            '2': 'Second Semester'
+        };
+        
+        const dbYearLevel = yearLevelMap[yearLevel] || `${yearLevel} Year`;
+        const dbSemester = semesterMap[semester] || `${semester} Semester`;
+        
+        console.log(`🎓 Looking for schedules: ${dbYearLevel}, ${dbSemester}`);
+        console.log(`🎓 Original values: yearLevel="${yearLevel}", semester="${semester}"`);
+        console.log(`🎓 Converted values: dbYearLevel="${dbYearLevel}", dbSemester="${dbSemester}"`);
+        
+        // Get all available schedules for the student's year level and semester
+        const schedulesQuery = `
+            SELECT 
+                s.id as scheduleId,
+                s.subjectId,
+                sub.courseCode,
+                sub.courseDescription
+            FROM schedules s
+            JOIN subjects sub ON s.subjectId = sub.id
+            JOIN school_years sy ON s.schoolYearId = sy.id
+            JOIN semesters sem ON s.semesterId = sem.id
+            WHERE sub.yearLevel = ? 
+                AND sem.name = ?
+                AND sub.isActive = TRUE
+                AND s.isActive = TRUE
+                AND sy.year = '2025-2026'
+        `;
+        
+        const schedules = await sequelize.query(schedulesQuery, {
+            replacements: [dbYearLevel, dbSemester],
+            type: QueryTypes.SELECT
+        }) as any[];
+        
+        console.log(`📚 Found ${schedules.length} schedules for enrollment`);
+        console.log(`📚 Query used: ${schedulesQuery}`);
+        console.log(`📚 Parameters: [${dbYearLevel}, ${dbSemester}]`);
+        
+        if (schedules.length === 0) {
+            console.log('⚠️ No schedules found for the given year level and semester');
+            console.log('🔍 Checking what schedules exist in the database...');
+            
+            // Debug query to see what's in the database
+            const debugQuery = `
+                SELECT 
+                    sub.yearLevel,
+                    sem.name as semester,
+                    COUNT(*) as count
+                FROM subjects sub
+                JOIN schedules s ON sub.id = s.subjectId
+                JOIN semesters sem ON s.semesterId = sem.id
+                WHERE sub.isActive = TRUE
+                GROUP BY sub.yearLevel, sem.name
+                ORDER BY sub.yearLevel, sem.name
+            `;
+            
+            const debugResults = await sequelize.query(debugQuery, { type: QueryTypes.SELECT });
+            console.log('🔍 Available year levels and semesters in database:');
+            debugResults.forEach((result: any) => {
+                console.log(`  - ${result.yearLevel}, ${result.semester}: ${result.count} subjects`);
+            });
+        }
+        
+        // Enroll student in each schedule
+        for (const schedule of schedules) {
+            try {
+                // Check if student is already enrolled in this schedule
+                const existingEnrollment = await StudentEnrollmentModel.findOne({
+                    where: {
+                        studentId: studentId,
+                        scheduleId: schedule.scheduleId
+                    }
+                });
+                
+                if (!existingEnrollment) {
+                    await StudentEnrollmentModel.create({
+                        studentId: studentId,
+                        scheduleId: schedule.scheduleId,
+                        enrollmentStatus: 'Enrolled'
+                    });
+                    
+                    // Update enrollment count for this schedule
+                    await updateScheduleEnrollmentCount(schedule.scheduleId);
+                    
+                    console.log(`✅ Enrolled in ${schedule.courseCode} - ${schedule.courseDescription}`);
+                } else {
+                    console.log(`⚠️ Already enrolled in ${schedule.courseCode}`);
+                }
+            } catch (enrollmentError) {
+                console.error(`❌ Failed to enroll in ${schedule.courseCode}:`, enrollmentError);
+                // Continue with other enrollments even if one fails
+            }
+        }
+        
+        console.log(`🎓 Enrollment process completed for student ${studentId}`);
+    } catch (error) {
+        console.error('❌ Error in enrollStudentInSubjects:', error);
+        throw error;
+    }
+};
 
 // Helper function to generate a unique ID Number
 const generateIdNumber = async (): Promise<string> => {
@@ -64,13 +189,9 @@ export const completeStudentRegistration = async (req: Request, res: Response, n
             return;
         }
 
-        // Since StudentModel is not available, we'll work with StudentRegistrationModel only
-        console.log('📝 StudentModel not available, using StudentRegistrationModel only');
-
         // Create student registration record with proper data types
         const studentRegistration = await StudentRegistrationModel.create({
             userId: userId,
-            studentId: userId.toString(), // Use userId as studentId since StudentModel is not available
             firstName: user.firstName,
             middleName: user.middleName || '',
             lastName: user.lastName,
@@ -135,9 +256,37 @@ export const completeStudentRegistration = async (req: Request, res: Response, n
 
         console.log('✅ Created student registration record:', studentRegistration.id);
 
+        // Create Student record with reference to the registration
+        // Get BSIT course ID
+        const bsitCourse = await CourseModel.findOne({ where: { code: 'BSIT' } });
+        if (!bsitCourse) {
+            res.status(500).json({ message: 'BSIT course not found' });
+            return;
+        }
+
+        const student = await StudentModel.create({
+            userId: userId,
+            courseId: bsitCourse.id, // Set the correct course ID
+            studentRegistrationId: studentRegistration.id
+        });
+        
+        console.log('✅ Student record created successfully:', student.id);
+
+        // Auto-enroll student in subjects based on their year level and semester
+        try {
+            // Use the year level and semester directly from registration data
+            const yearLevelStr = registrationData.yearLevel; // e.g., "4th"
+            const semesterStr = registrationData.semester; // e.g., "1st"
+            await enrollStudentInSubjects(user.id, yearLevelStr, semesterStr);
+            console.log('✅ Student auto-enrolled in subjects');
+        } catch (enrollmentError) {
+            console.warn('⚠️ Auto-enrollment failed, but registration succeeded:', enrollmentError);
+        }
+
         res.status(201).json({
             message: 'Student registration completed successfully',
-            studentId: userId,
+            studentId: student.id,
+            userId: userId,
             registrationId: studentRegistration.id,
             status: 'Enrolled'
         });
@@ -199,22 +348,30 @@ export const getAllStudents = async (req: ExpressRequest, res: Response, next: N
         let registrationStatus = 'Not registered';
         let registrationDate = null;
 
-        if (registration) {
-            currentYearLevel = registration.yearLevel;
-            currentSemester = registration.semester;
-            registrationStatus = registration.registrationStatus;
-            registrationDate = new Date(registration.createdAt).toISOString().split('T')[0];
-            
-            // Calculate total units from curriculum
-            const curriculum = await BsitCurriculumModel.findAll({
-                where: {
-                    yearLevel: registration.yearLevel,
-                    semester: registration.semester,
-                    isActive: true
-                }
-            });
-            totalUnits = curriculum.reduce((sum, course) => sum + course.units, 0);
-        }
+            if (registration) {
+                currentYearLevel = registration.yearLevel;
+                currentSemester = registration.semester;
+                registrationStatus = registration.registrationStatus;
+                registrationDate = new Date(registration.createdAt).toISOString().split('T')[0];
+                
+                // Calculate total units from curriculum
+                // Get curriculum through schedules table since semester is now in schedules
+                const curriculumQuery = `
+                    SELECT DISTINCT sub.*
+                    FROM subjects sub
+                    JOIN schedules s ON sub.id = s.subjectId
+                    JOIN semesters sem ON s.semesterId = sem.id
+                    WHERE sub.yearLevel = ? 
+                        AND sem.name = ?
+                        AND sub.isActive = true
+                `;
+                
+                const curriculum = await sequelize.query(curriculumQuery, {
+                    replacements: [registration.yearLevel, registration.semester],
+                    type: QueryTypes.SELECT
+                }) as any[];
+                totalUnits = curriculum.reduce((sum, course) => sum + course.units, 0);
+            }
 
             // 1. Create a 'name' field in the desired "Last, First M." format.
             const name = `${student.lastName}, ${student.firstName} ${student.middleName || ''}`.trim();
@@ -372,40 +529,195 @@ export const getStudentEnrolledSubjects = async (req: ExpressRequest, res: Respo
 
         const { yearLevel, semester } = studentRegistration;
         console.log('📚 Student is in:', yearLevel, semester);
+        
+        // Map year level and semester to match database format
+        const mappedYearLevel = yearLevel === '4th' ? '4th Year' : 
+                               yearLevel === '3rd' ? '3rd Year' :
+                               yearLevel === '2nd' ? '2nd Year' :
+                               yearLevel === '1st' ? '1st Year' : yearLevel;
+        
+        const mappedSemester = semester === '1st' ? 'First Semester' :
+                              semester === '2nd' ? 'Second Semester' :
+                              semester === 'summer' ? 'Summer' : semester;
+        
+        console.log('📚 Mapped to:', mappedYearLevel, mappedSemester);
 
-        // Get the curriculum for this year level and semester
-        const curriculum = await BsitCurriculumModel.findAll({
-            where: {
+        // Get actual enrolled subjects from student_enrollments table
+        // Group by courseCode to combine lecture and lab units into single rows
+        // Use GROUP BY in subquery to handle duplicate enrollment records
+        const enrolledSubjectsQuery = `
+            SELECT 
+                sub.courseCode,
+                TRIM(REPLACE(REPLACE(sub.courseDescription, ' - Lec', ''), ' - Lab', '')) as courseDescription,
+                SUM(sub.units) as totalUnits,
+                sub.yearLevel,
+                sub.semester,
+                MIN(enrollmentDate) as enrollmentDate,
+                GROUP_CONCAT(DISTINCT sub.courseType ORDER BY sub.courseType) as courseTypes
+            FROM (
+                SELECT 
+                    sub.courseCode,
+                    sub.courseDescription,
+                    sub.units,
+                    sub.courseType,
+                    sub.yearLevel,
+                    sem.name as semester,
+                    MIN(se.enrollmentDate) as enrollmentDate
+                FROM student_enrollments se
+                JOIN schedules sched ON se.scheduleId = sched.id
+                JOIN subjects sub ON sched.subjectId = sub.id
+                JOIN semesters sem ON sched.semesterId = sem.id
+                WHERE se.studentId = ? 
+                    AND se.enrollmentStatus = 'Enrolled'
+                GROUP BY sub.courseCode, sub.courseDescription, sub.units, sub.courseType, sub.yearLevel, sem.name
+            ) sub
+            GROUP BY sub.courseCode, TRIM(REPLACE(REPLACE(sub.courseDescription, ' - Lec', ''), ' - Lab', '')), sub.yearLevel, sub.semester
+            ORDER BY sub.courseCode ASC
+        `;
+
+        const enrolledSubjects = await sequelize.query(enrolledSubjectsQuery, {
+            replacements: [userId],
+            type: QueryTypes.SELECT
+        }) as any[];
+
+        console.log('📋 Found enrolled subjects:', enrolledSubjects.length);
+
+        // If no enrolled subjects found, return curriculum subjects for the student's year level and semester
+        if (enrolledSubjects.length === 0) {
+            console.log('📚 No enrolled subjects found, returning curriculum subjects for year level and semester');
+            
+            // Get curriculum subjects for the student's year level and semester
+            const curriculumQuery = `
+                SELECT DISTINCT
+                    s.id as subjectId, s.courseCode, s.courseDescription, s.units, s.courseType, s.prerequisites,
+                    sch.id as scheduleId, sch.dayOfWeek, sch.startTime, sch.endTime, sch.room, sch.isActive as scheduleActive,
+                    sem.name as semesterName
+                FROM subjects s
+                LEFT JOIN schedules sch ON s.id = sch.subjectId
+                LEFT JOIN semesters sem ON sch.semesterId = sem.id
+                WHERE s.yearLevel = ? 
+                    AND s.isActive = TRUE
+                    AND (sem.name = ? OR sem.name IS NULL)
+                ORDER BY s.courseCode ASC, s.courseType ASC
+            `;
+
+            const curriculumData = await sequelize.query(curriculumQuery, {
+                replacements: [mappedYearLevel, mappedSemester],
+                type: QueryTypes.SELECT
+            }) as any[];
+
+            console.log('📚 Found curriculum subjects:', curriculumData.length);
+            console.log('📚 First few curriculum items:', curriculumData.slice(0, 3));
+
+            // Group by courseCode to combine Lec/Lab as one subject
+            const groupedSubjects = new Map<string, {
+                courseCode: string; courseDescription: string; totalUnits: number; 
+                courseTypes: string[]; prerequisites: string; schedules: any[];
+                subjectIds: number[];
+            }>();
+            
+            curriculumData.forEach((item: any) => {
+                const key = item.courseCode;
+                
+                if (!groupedSubjects.has(key)) {
+                    groupedSubjects.set(key, {
+                        courseCode: item.courseCode, 
+                        courseDescription: item.courseDescription.replace(/ - (Lec|Lab)$/, ''), // Remove Lec/Lab suffix
+                        totalUnits: 0, 
+                        courseTypes: [], 
+                        prerequisites: item.prerequisites, 
+                        schedules: [],
+                        subjectIds: []
+                    });
+                }
+                
+                const currentSubject = groupedSubjects.get(key)!;
+                
+                // Add units (only count once per course, not per Lec/Lab)
+                if (!currentSubject.subjectIds.includes(item.subjectId)) {
+                    currentSubject.totalUnits += item.units;
+                    currentSubject.subjectIds.push(item.subjectId);
+                    currentSubject.courseTypes.push(item.courseType);
+                }
+                
+                if (item.scheduleId && item.scheduleActive) {
+                    const newSchedule = {
+                        id: item.scheduleId, 
+                        dayOfWeek: item.dayOfWeek, 
+                        startTime: item.startTime,
+                        endTime: item.endTime, 
+                        room: item.room,
+                        courseType: item.courseType
+                    };
+                    
+                    const scheduleExists = currentSubject.schedules.some(s => 
+                        s.dayOfWeek === newSchedule.dayOfWeek &&
+                        s.startTime === newSchedule.startTime &&
+                        s.endTime === newSchedule.endTime &&
+                        s.room === newSchedule.room &&
+                        s.courseType === newSchedule.courseType
+                    );
+                    
+                    if (!scheduleExists) {
+                        currentSubject.schedules.push(newSchedule);
+                    }
+                }
+            });
+
+            const subjectsWithSchedules = Array.from(groupedSubjects.values()).map(subject => ({
+                id: `${subject.courseCode}-${yearLevel}-${semester}`,
+                courseCode: subject.courseCode,
+                courseTitle: subject.courseDescription,
+                units: subject.totalUnits,
+                prerequisites: subject.prerequisites,
+                isEnrolled: false, // Not actually enrolled
+                finalGrade: 'N/A',
+                status: 'Available', // Available for enrollment
                 yearLevel: yearLevel,
                 semester: semester,
-                isActive: true
-            },
-            order: [['courseCode', 'ASC']]
-        });
+                enrollmentDate: null,
+                courseTypes: subject.courseTypes,
+                schedules: subject.schedules,
+                hasSchedule: subject.schedules.length > 0
+            }));
 
-        // For now, we'll show all curriculum subjects and mark them as enrolled
-        // In a real system, you'd need to join enrollments with schedules and curriculum
-        const subjects = curriculum.map(course => {
+            const totalUnits = subjectsWithSchedules.reduce((sum, subject) => sum + subject.units, 0);
+
+            console.log('📚 Final subjects with schedules:', subjectsWithSchedules.length);
+            console.log('📚 First subject:', subjectsWithSchedules[0]);
+
+            res.json({
+                yearLevel: mappedYearLevel,
+                semester: mappedSemester,
+                totalUnits,
+                subjects: subjectsWithSchedules,
+                totalSubjects: subjectsWithSchedules.length
+            });
+            return;
+        }
+
+        // Transform the data to match frontend expectations
+        const subjects = enrolledSubjects.map(enrollment => {
             return {
-                id: course.id,
-                courseCode: course.courseCode,
-                courseTitle: course.courseDescription,
-                units: course.units,
-                courseType: course.courseType,
-                prerequisites: course.prerequisites,
-                isEnrolled: true, // For now, assume enrolled
-                enrollmentId: null,
-                finalGrade: 'N/A',
-                status: 'Enrolled',
-                yearLevel: course.yearLevel,
-                semester: course.semester
+                id: `${enrollment.courseCode}-${enrollment.yearLevel}-${enrollment.semester}`, // Generate unique ID
+                courseCode: enrollment.courseCode,
+                courseTitle: enrollment.courseDescription,
+                units: enrollment.totalUnits, // Use the summed units
+                prerequisites: null, // Not available in current query
+                isEnrolled: true,
+                finalGrade: 'N/A', // As requested
+                status: 'Enrolled', // Student is enrolled in this subject
+                yearLevel: enrollment.yearLevel,
+                semester: enrollment.semester,
+                enrollmentDate: enrollment.enrollmentDate,
+                courseTypes: enrollment.courseTypes // Include course types for reference
             };
         });
 
-        console.log('📋 Found subjects:', subjects.length);
+        console.log('📋 Processed subjects:', subjects.length);
         res.json({
-            yearLevel,
-            semester,
+            yearLevel: mappedYearLevel,
+            semester: mappedSemester,
             totalUnits: subjects.reduce((sum, sub) => sum + sub.units, 0),
             subjects
         });
@@ -632,9 +944,39 @@ export const getCurrentStudentProfile = async (req: ExpressRequest, res: Respons
             return;
         }
 
+        console.log('📋 Looking for registration for userId:', userId);
         const registration = await StudentRegistrationModel.findOne({ where: { userId } });
+        
         if (!registration) {
-            res.status(404).json({ message: 'Student registration not found' });
+            // Return user data without registration data instead of 404
+            const responseData = {
+                id: user.id,
+                idNumber: user.idNumber,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                middleName: user.middleName,
+                email: '', // No email available without registration
+                phoneNumber: user.phoneNumber,
+                profilePhoto: user.profilePhoto || null,
+                fullName: `${user.firstName} ${user.lastName} ${user.middleName || ''}`.trim(),
+                studentNumber: user.idNumber,
+                currentYearLevel: 'N/A',
+                currentSemester: 'N/A',
+                totalUnitsEarned: 0,
+                cumulativeGPA: 0.0,
+                academicStatus: 'Not registered',
+                yearOfEntry: new Date().getFullYear(),
+                applicationType: 'N/A',
+                studentType: 'N/A',
+                registration: {
+                    email: '',
+                    contactNumber: '',
+                    gender: '',
+                    nationality: ''
+                }
+            };
+            
+            res.json(responseData);
             return;
         }
 
@@ -644,7 +986,7 @@ export const getCurrentStudentProfile = async (req: ExpressRequest, res: Respons
             firstName: user.firstName,
             lastName: user.lastName,
             middleName: user.middleName,
-            email: user.email,
+            email: registration.email || '', // Get email from registration since users table doesn't have email column
             phoneNumber: user.phoneNumber,
             profilePhoto: user.profilePhoto || null, // Return null if no profile photo (frontend will handle default)
             fullName: `${user.firstName} ${user.lastName} ${user.middleName || ''}`.trim(),
@@ -656,7 +998,14 @@ export const getCurrentStudentProfile = async (req: ExpressRequest, res: Respons
             academicStatus: registration.registrationStatus,
             yearOfEntry: new Date().getFullYear(),
             applicationType: registration.applicationType,
-            studentType: registration.studentType
+            studentType: registration.studentType,
+            // Expose selected registration details for profile display
+            registration: {
+                email: registration.email,
+                contactNumber: registration.contactNumber,
+                gender: registration.gender,
+                nationality: registration.nationality
+            }
         };
         
         res.json(responseData);
@@ -809,6 +1158,103 @@ export const getStudentBalance = async (req: ExpressRequest, res: Response, next
         });
     } catch (error) {
         console.error('Error getting student balance:', error);
+        next(error);
+    }
+};
+
+// Check for duplicate ID number
+export const checkDuplicateIdNumber = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { idNumber } = req.params;
+        
+        console.log('🔍 Backend: Checking duplicate ID number:', idNumber);
+        
+        if (!idNumber) {
+            res.status(400).json({ message: 'ID number is required' });
+            return;
+        }
+
+        // Check if ID number exists in users table
+        const existingUser = await UserModel.findOne({
+            where: { idNumber: idNumber }
+        });
+
+        console.log('🔍 Backend: Found existing user with ID:', existingUser ? 'YES' : 'NO');
+        if (existingUser) {
+            console.log('🔍 Backend: Existing user details:', {
+                id: existingUser.id,
+                idNumber: existingUser.idNumber,
+                firstName: existingUser.firstName,
+                lastName: existingUser.lastName
+            });
+        }
+
+        res.json({ 
+            exists: !!existingUser,
+            idNumber: idNumber
+        });
+
+    } catch (error) {
+        console.error('Error checking duplicate ID number:', error);
+        next(error);
+    }
+};
+
+// Check for duplicate full name
+export const checkDuplicateFullName = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { firstName, lastName, middleName } = req.body;
+        
+        console.log('🔍 Backend: Checking duplicate name:', { firstName, lastName, middleName });
+        
+        if (!firstName || !lastName) {
+            res.status(400).json({ message: 'First name and last name are required' });
+            return;
+        }
+
+        // Build the search criteria
+        const whereClause: any = {
+            firstName: firstName.trim(),
+            lastName: lastName.trim()
+        };
+
+        // Include middle name in search if provided
+        if (middleName && middleName.trim()) {
+            whereClause.middleName = middleName.trim();
+        } else {
+            // If no middle name provided, check for records with empty or null middle name
+            whereClause[Op.or] = [
+                { middleName: '' },
+                { middleName: null }
+            ];
+        }
+
+        console.log('🔍 Backend: Search criteria:', whereClause);
+
+        // Check if full name exists in users table
+        const existingUser = await UserModel.findOne({
+            where: whereClause
+        });
+
+        console.log('🔍 Backend: Found existing user:', existingUser ? 'YES' : 'NO');
+        if (existingUser) {
+            console.log('🔍 Backend: Existing user details:', {
+                id: existingUser.id,
+                firstName: existingUser.firstName,
+                lastName: existingUser.lastName,
+                middleName: existingUser.middleName
+            });
+        }
+
+        res.json({ 
+            exists: !!existingUser,
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            middleName: middleName ? middleName.trim() : ''
+        });
+
+    } catch (error) {
+        console.error('Error checking duplicate full name:', error);
         next(error);
     }
 };

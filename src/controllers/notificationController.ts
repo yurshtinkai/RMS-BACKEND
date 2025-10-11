@@ -51,6 +51,45 @@ export const markAllAsRead = async (req: Request, res: Response, next: NextFunct
     }
 };
 
+// Mark a specific notification as read
+export const markNotificationAsRead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+        const { id } = req.params;
+        
+        if (!userId) {
+            res.status(401).json({ message: 'Unauthorized' });
+            return;
+        }
+        
+        if (!id) {
+            res.status(400).json({ message: 'Notification ID is required' });
+            return;
+        }
+
+        // Update the specific notification as read
+        const [updatedCount] = await NotificationModel.update({ isRead: true }, {
+            where: { 
+                id: id, 
+                userId: userId,
+                isRead: false // Only update if not already read
+            }
+        });
+
+        if (updatedCount === 0) {
+            res.status(404).json({ message: 'Notification not found or already read' });
+            return;
+        }
+
+        console.log(`✅ Notification ${id} marked as read for user ${userId}`);
+        res.status(200).json({ message: 'Notification marked as read.' });
+    } catch (error) {
+        console.error('❌ Notification controller markNotificationAsRead error:', error);
+        console.error('❌ Notification controller markNotificationAsRead error stack:', error instanceof Error ? error.stack : 'No stack trace');
+        next(error);
+    }
+};
+
 export const clearAllNotifications = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const userId = req.user?.id;

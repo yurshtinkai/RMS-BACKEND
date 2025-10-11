@@ -1,18 +1,26 @@
 import express from 'express';
-import { BsitCurriculumModel } from '../database';
+import { sequelize } from '../database';
+import { QueryTypes } from 'sequelize';
 
 const router = express.Router();
 
 // Get all BSIT curriculum
 router.get('/', async (req, res) => {
     try {
-        const curriculum = await BsitCurriculumModel.findAll({
-            where: { isActive: true },
-            order: [
-                ['yearLevel', 'ASC'],
-                ['semester', 'ASC'],
-                ['courseCode', 'ASC']
-            ]
+        const curriculumQuery = `
+            SELECT DISTINCT 
+                s.id, s.courseCode, s.courseDescription, s.units, s.yearLevel, 
+                s.courseType, s.prerequisites, s.isActive, s.createdAt, s.updatedAt,
+                sem.name as semester
+            FROM subjects s
+            LEFT JOIN schedules sch ON s.id = sch.subjectId
+            LEFT JOIN semesters sem ON sch.semesterId = sem.id
+            WHERE s.isActive = TRUE
+            ORDER BY s.yearLevel ASC, sem.name ASC, s.courseCode ASC
+        `;
+
+        const curriculum = await sequelize.query(curriculumQuery, {
+            type: QueryTypes.SELECT
         });
 
         res.json(curriculum);
