@@ -10,9 +10,9 @@ interface UserAttributes {
     lastName: string;
     middleName?: string;
     email?: string;
-    phoneNumber?: string;
     isActive: boolean;
-    profilePhoto?: string; // URL to stored photo
+    profilePhoto?: string; // URL to registrar-uploaded photo
+    studentSelfProfilePhoto?: string; // URL to student self-uploaded photo
 }
 
 interface UserCreationAttributes extends Optional<UserAttributes, 'id'> {}
@@ -26,15 +26,22 @@ export class User extends Model<UserAttributes, UserCreationAttributes> implemen
     public lastName!: string;
     public middleName?: string;
     public email?: string;
-    public phoneNumber?: string;
     public isActive!: boolean;
-    public profilePhoto?: string; // Add profile photo property
+    public profilePhoto?: string; // Add registrar-uploaded profile photo property
+    public studentSelfProfilePhoto?: string; // Add student self-uploaded profile photo property
     // timestamps!
     public readonly createdAt!: Date;
     public readonly updatedAt!: Date;
 
     public async comparePassword(candidatePassword: string): Promise<boolean> {
-        return bcrypt.compare(candidatePassword, this.password);
+        console.log('🔐 comparePassword called for user:', this.idNumber);
+        console.log('🔐 Candidate password:', candidatePassword);
+        console.log('🔐 Stored hash:', this.password);
+        
+        const result = await bcrypt.compare(candidatePassword, this.password);
+        console.log('🔐 bcrypt.compare result:', result);
+        
+        return result;
     }
 }
 
@@ -77,10 +84,6 @@ export const initUser = (sequelize: Sequelize) => {
             allowNull: true,
             // Removed unique constraint to avoid "Too many keys" error
         },
-        phoneNumber: {
-            type: DataTypes.STRING(20),
-            allowNull: true,
-        },
         isActive: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
@@ -89,7 +92,12 @@ export const initUser = (sequelize: Sequelize) => {
         profilePhoto: {
             type: DataTypes.STRING(500),
             allowNull: true,
-            comment: 'URL to stored profile photo'
+            comment: 'URL to registrar-uploaded profile photo'
+        },
+        studentSelfProfilePhoto: {
+            type: DataTypes.STRING(500),
+            allowNull: true,
+            comment: 'URL to student self-uploaded profile photo'
         },
     }, {
         sequelize,

@@ -124,7 +124,6 @@ export const getAllStudentAccounts = async (req: ExpressRequest, res: Response, 
                 middleName: student.middleName,
                 gender: registration?.gender || 'N/A',
                 email: student.email,
-                phoneNumber: student.phoneNumber,
                 profilePhoto: student.profilePhoto, // Add profile photo field
                 isRegistered: !!registration,
                 course: 'Bachelor of Science in Information Technology', // BSIT is the course

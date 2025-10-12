@@ -15,7 +15,7 @@ services:
       - key: DB_USER
         value: u875409848_estorco
       - key: DB_PASSWORD
-        value: Y9Lq>$f$Q1
+        sync: false
       - key: DB_NAME
         value: u875409848_estorco
       - key: DB_PORT

@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env' });
 import express, { Request, Response, NextFunction, ErrorRequestHandler } from 'express';
+import { logger, requestLogger } from './utils/logger';
 
 import cors from 'cors';
 import path from 'path';
@@ -23,10 +24,13 @@ import courseRoutes from './routes/courseRoutes';
 import bsitCurriculumRoutes from './routes/bsitCurriculumRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import photoRoutes from './routes/photoRoutes';
+import studentPhotoRoutes from './routes/studentPhotoRoutes';
+import adminPhotoRoutes from './routes/adminPhotoRoutes';
 import requirementsRoutes from './routes/requirementsRoutes';
 
 import studentDocumentRoutes from './routes/studentDocumentRoutes';
 import paymentRoutes from './routes/paymentRoutes';
+import accountingRoutes from './routes/accountingRoutes';
 import settingsRoutes from './routes/settingsRoutes';
 import activityLogRoutes from './routes/activityLogRoutes';
 import semesterRoutes from './routes/semesterRoutes';
@@ -45,14 +49,7 @@ app.set('json spaces', 7);
 const corsOptions = {
     origin: isProduction
         ? [
-            process.env.FRONTEND_URL || 'https://rms-front-9our.onrender.com',
-            'https://rms-front-0hm1.onrender.com', 
-            'https://rms-front-v8xi.onrender.com',
-            'https://ly-ann-kate-candido.onrender.com',
-            'https://rms-front-ixef.onrender.com',
-            'https://rms-front-bxkx.onrender.com',
-            'https://rms-frontend.onrender.com'
-        ]
+            process.env.FRONTEND_URL || 'https://front-end.onrender.com']
         : ['http://localhost:3000', 'http://localhost:3001'],
     credentials: true,
     optionsSuccessStatus: 200
@@ -63,8 +60,24 @@ app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Production request logging
+if (isProduction) {
+    app.use(requestLogger);
+}
+
 // Serve static files from the project's root 'uploads' directory
 app.use('/api/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+
+// Test endpoint to verify static file serving
+app.get('/api/test-upload', (req: Request, res: Response) => {
+    const uploadDir = path.resolve(process.cwd(), 'uploads');
+    res.json({
+        uploadDir,
+        exists: require('fs').existsSync(uploadDir),
+        profilePhotosDir: path.join(uploadDir, 'profile-photos'),
+        profilePhotosExists: require('fs').existsSync(path.join(uploadDir, 'profile-photos'))
+    });
+});
 
 // Health check endpoint for Render
 app.get('/health', (req: Request, res: Response) => {
@@ -98,17 +111,20 @@ app.use('/api/courses', courseRoutes);
 app.use('/api/bsit-curriculum', bsitCurriculumRoutes);
 app.use('/api/admin/dashboard', dashboardRoutes);
 app.use('/api/photos', photoRoutes);
+app.use('/api/student-photos', studentPhotoRoutes);
+app.use('/api/admin-photos', adminPhotoRoutes);
 app.use('/api/requirements', requirementsRoutes);
 app.use('/api/semesters', semesterRoutes);
 app.use('/api/curriculum', curriculumRoutes);
 app.use('/api/students', studentDocumentRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/accounting', accountingRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/activity-logs', activityLogRoutes);
 
 // --- Error Handling Middleware ---
 const errorHandlerMiddleware = (err: any, req: Request, res: Response, next: NextFunction): void => {
-    console.error("An error occurred:", err.message);
+    logger.error("An error occurred:", err.message);
     
     // Handle multer errors specifically
     if ((err as any).code === 'LIMIT_FILE_SIZE') {
@@ -139,28 +155,28 @@ const startServer = async () => {
     try {
         // Initialize database and sync all models
         await connectAndInitialize();
-        console.log('🚀 Server starting up...');
+        logger.info('🚀 Server starting up...');
 
         // Automatically seed BSIT curriculum and schedules
         try {
-            console.log('🌱 Starting automatic data seeding...');
+            logger.info('🌱 Starting automatic data seeding...');
             await seedInitialData();
-            console.log('✅ Automatic seeding completed successfully!');
+            logger.info('✅ Automatic seeding completed successfully!');
         } catch (seedError) {
-            console.warn('⚠️  Warning: Automatic seeding failed, but server will continue:', seedError);
+            logger.warn('⚠️  Warning: Automatic seeding failed, but server will continue:', seedError);
         }
 
         // Start the server
         app.listen(PORT, () => {
-            console.log(`✅ Server running on port ${PORT}`);
-            console.log(`🌐 API available at: http://localhost:${PORT}/api`);
-            console.log(`📚 Database tables created/verified automatically`);
-            console.log(`🌱 BSIT curriculum and schedules seeded automatically`);
-            console.log(`🔑 Sample users created for testing`);
+            logger.info(`✅ Server running on port ${PORT}`);
+            logger.info(`🌐 API available at: http://localhost:${PORT}/api`);
+            logger.info(`📚 Database tables created/verified automatically`);
+            logger.info(`🌱 BSIT curriculum and schedules seeded automatically`);
+            logger.info(`🔑 Sample users created for testing`);
         });
 
     } catch (err) {
-        console.error('❌ Unable to start the server:', err);
+        logger.error('❌ Unable to start the server:', err);
         process.exit(1);
     }
 };

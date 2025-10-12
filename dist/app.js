@@ -36,9 +36,12 @@ const courseRoutes_1 = __importDefault(require("./routes/courseRoutes"));
 const bsitCurriculumRoutes_1 = __importDefault(require("./routes/bsitCurriculumRoutes"));
 const dashboardRoutes_1 = __importDefault(require("./routes/dashboardRoutes"));
 const photoRoutes_1 = __importDefault(require("./routes/photoRoutes"));
+const studentPhotoRoutes_1 = __importDefault(require("./routes/studentPhotoRoutes"));
+const adminPhotoRoutes_1 = __importDefault(require("./routes/adminPhotoRoutes"));
 const requirementsRoutes_1 = __importDefault(require("./routes/requirementsRoutes"));
 const studentDocumentRoutes_1 = __importDefault(require("./routes/studentDocumentRoutes"));
 const paymentRoutes_1 = __importDefault(require("./routes/paymentRoutes"));
+const accountingRoutes_1 = __importDefault(require("./routes/accountingRoutes"));
 const settingsRoutes_1 = __importDefault(require("./routes/settingsRoutes"));
 const activityLogRoutes_1 = __importDefault(require("./routes/activityLogRoutes"));
 const semesterRoutes_1 = __importDefault(require("./routes/semesterRoutes"));
@@ -71,6 +74,16 @@ app.use(express_1.default.json({ limit: '10mb' }));
 app.use(express_1.default.urlencoded({ extended: true, limit: '10mb' }));
 // Serve static files from the project's root 'uploads' directory
 app.use('/api/uploads', express_1.default.static(path_1.default.resolve(process.cwd(), 'uploads')));
+// Test endpoint to verify static file serving
+app.get('/api/test-upload', (req, res) => {
+    const uploadDir = path_1.default.resolve(process.cwd(), 'uploads');
+    res.json({
+        uploadDir,
+        exists: require('fs').existsSync(uploadDir),
+        profilePhotosDir: path_1.default.join(uploadDir, 'profile-photos'),
+        profilePhotosExists: require('fs').existsSync(path_1.default.join(uploadDir, 'profile-photos'))
+    });
+});
 // Health check endpoint for Render
 app.get('/health', (req, res) => {
     res.status(200).json({
@@ -100,11 +113,14 @@ app.use('/api/courses', courseRoutes_1.default);
 app.use('/api/bsit-curriculum', bsitCurriculumRoutes_1.default);
 app.use('/api/admin/dashboard', dashboardRoutes_1.default);
 app.use('/api/photos', photoRoutes_1.default);
+app.use('/api/student-photos', studentPhotoRoutes_1.default);
+app.use('/api/admin-photos', adminPhotoRoutes_1.default);
 app.use('/api/requirements', requirementsRoutes_1.default);
 app.use('/api/semesters', semesterRoutes_1.default);
 app.use('/api/curriculum', curriculumRoutes_1.default);
 app.use('/api/students', studentDocumentRoutes_1.default);
 app.use('/api/payments', paymentRoutes_1.default);
+app.use('/api/accounting', accountingRoutes_1.default);
 app.use('/api/settings', settingsRoutes_1.default);
 app.use('/api/activity-logs', activityLogRoutes_1.default);
 // --- Error Handling Middleware ---

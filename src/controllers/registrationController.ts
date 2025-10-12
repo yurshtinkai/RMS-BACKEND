@@ -18,7 +18,6 @@ export const createStudentRegistration = async (req: ExpressRequest, res: Respon
             lastName,
             middleName,
             email,
-            phoneNumber,
             courseId
         } = req.body;
 
@@ -40,7 +39,6 @@ export const createStudentRegistration = async (req: ExpressRequest, res: Respon
             lastName,
             middleName,
             email,
-            phoneNumber,
             role: 'student',
             isActive: true
         });

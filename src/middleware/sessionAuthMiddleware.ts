@@ -45,7 +45,6 @@ export const sessionAuthMiddleware = async (req: Request, res: Response, next: N
             lastName: user.lastName
         };
 
-        console.log('✅ Student session auth successful - User set:', req.user);
         next();
     } catch (error) {
         console.error('Session auth error:', error);
@@ -57,10 +56,6 @@ export const adminSessionAuthMiddleware = async (req: Request, res: Response, ne
     try {
         // First authenticate the session
         const sessionToken = req.cookies?.sessionToken || req.headers['x-session-token'] as string;
-        
-        console.log('🔐 Admin session auth - Headers:', req.headers);
-        console.log('🔐 Admin session auth - Cookies:', req.cookies);
-        console.log('🔐 Admin session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
         
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
@@ -89,8 +84,8 @@ export const adminSessionAuthMiddleware = async (req: Request, res: Response, ne
             return;
         }
 
-        // Check if user is an admin
-        if (user.role !== 'admin') {
+        // Check if user is an admin or accounting
+        if (user.role !== 'admin' && user.role !== 'accounting') {
             res.status(403).json({ message: 'Access restricted to administrators only' });
             return;
         }
@@ -115,8 +110,6 @@ export const accountingSessionAuthMiddleware = async (req: Request, res: Respons
     try {
         // First authenticate the session
         const sessionToken = req.cookies?.sessionToken || req.headers['x-session-token'] as string;
-        
-        console.log('🔐 Accounting session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
         
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
@@ -172,8 +165,6 @@ export const adminOrAccountingSessionAuthMiddleware = async (req: Request, res: 
         // First authenticate the session
         const sessionToken = req.cookies?.sessionToken || req.headers['x-session-token'] as string;
         
-        console.log('🔐 Admin/Accounting session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
-        
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
             return;
@@ -227,8 +218,6 @@ export const allRolesSessionAuthMiddleware = async (req: Request, res: Response,
     try {
         // First authenticate the session
         const sessionToken = req.cookies?.sessionToken || req.headers['x-session-token'] as string;
-        
-        console.log('🔐 All roles session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
         
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
@@ -330,6 +319,70 @@ export const studentSessionAuthMiddleware = async (req: Request, res: Response, 
         next();
     } catch (error) {
         console.error('Student session auth error:', error);
+        res.status(500).json({ message: 'Authentication error' });
+    }
+};
+
+export const studentProfilePhotoAuthMiddleware = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        // Get session token from cookies or headers
+        const sessionToken = req.cookies?.sessionToken || req.headers['x-session-token'] as string;
+        
+        if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
+            res.status(401).json({ message: 'No session token provided' });
+            return;
+        }
+
+        // Find valid session in database
+        const session = await UserSessionModel.findOne({
+            where: {
+                sessionToken: sessionToken,
+                expiresAt: {
+                    [Op.gt]: new Date() // expiresAt > current time
+                }
+            }
+        });
+
+        if (!session) {
+            res.status(401).json({ message: 'Invalid or expired session' });
+            return;
+        }
+
+        // Get user details separately
+        const user = await UserModel.findByPk(session.userId);
+        
+        if (!user) {
+            res.status(401).json({ message: 'User not found' });
+            return;
+        }
+
+        // Check if user is a student or admin (admins can also upload photos for students)
+        if (user.role !== 'student' && user.role !== 'admin') {
+            res.status(403).json({ message: 'Access restricted to students and administrators only' });
+            return;
+        }
+
+        // If user is a student, they can only upload their own profile photo
+        if (user.role === 'student') {
+            const requestedStudentId = req.params.studentId;
+            if (user.idNumber !== requestedStudentId) {
+                res.status(403).json({ message: 'Students can only upload their own profile photos' });
+                return;
+            }
+        }
+
+        // Set user info in request
+        req.user = {
+            id: session.userId,
+            role: user.role,
+            idNumber: user.idNumber,
+            firstName: user.firstName,
+            lastName: user.lastName
+        };
+
+        next();
+    } catch (error) {
+        console.error('Student profile photo auth error:', error);
         res.status(500).json({ message: 'Authentication error' });
     }
 };

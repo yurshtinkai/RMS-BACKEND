@@ -8,7 +8,9 @@ import {
     SubjectsModel,
     SchedulesModel,
     StudentEnrollmentModel,
-    CourseModel
+    CourseModel,
+    NotificationModel,
+    AccountingModel
 } from '../database';
 import { updateScheduleEnrollmentCount } from './scheduleController';
 
@@ -387,8 +389,7 @@ export const getAllStudents = async (req: ExpressRequest, res: Response, next: N
                 middleName: student.middleName,
                 gender: registration?.gender || 'N/A',
                 email: student.email,
-                phoneNumber: student.phoneNumber,
-                profilePhoto: student.profilePhoto || null, // Return null if no profile photo
+                profilePhoto: student.profilePhoto || null, // Return registrar-uploaded photo for admin view
                 isRegistered: !!registration,
                 course: 'Bachelor of Science in Information Technology', // BSIT is the course
                 studentNumber: student.idNumber,
@@ -446,6 +447,7 @@ export const getStudentDetails = async (req: ExpressRequest, res: Response, next
         // Combine user and registration data
         const studentData = {
             ...student.toJSON(),
+            profilePhoto: student.profilePhoto || null, // Return registrar-uploaded photo for admin view
             studentDetails: null, // StudentModel not available
             registration: studentRegistration ? {
                 yearLevel: studentRegistration.yearLevel,
@@ -956,7 +958,6 @@ export const getCurrentStudentProfile = async (req: ExpressRequest, res: Respons
                 lastName: user.lastName,
                 middleName: user.middleName,
                 email: '', // No email available without registration
-                phoneNumber: user.phoneNumber,
                 profilePhoto: user.profilePhoto || null,
                 fullName: `${user.firstName} ${user.lastName} ${user.middleName || ''}`.trim(),
                 studentNumber: user.idNumber,
@@ -987,8 +988,7 @@ export const getCurrentStudentProfile = async (req: ExpressRequest, res: Respons
             lastName: user.lastName,
             middleName: user.middleName,
             email: registration.email || '', // Get email from registration since users table doesn't have email column
-            phoneNumber: user.phoneNumber,
-            profilePhoto: user.profilePhoto || null, // Return null if no profile photo (frontend will handle default)
+            profilePhoto: user.studentSelfProfilePhoto || null, // Return student self-uploaded photo (frontend will handle default)
             fullName: `${user.firstName} ${user.lastName} ${user.middleName || ''}`.trim(),
             studentNumber: user.idNumber,
             currentYearLevel: registration.yearLevel,
@@ -1023,7 +1023,7 @@ export const searchUserByIdNumber = async (req: ExpressRequest, res: Response, n
         
         const user = await UserModel.findOne({ 
             where: { idNumber },
-            attributes: ['id', 'idNumber', 'firstName', 'lastName', 'middleName', 'email', 'phoneNumber', 'role']
+            attributes: ['id', 'idNumber', 'firstName', 'lastName', 'middleName', 'email', 'role']
         });
 
         if (!user) {
@@ -1073,8 +1073,7 @@ export const updateStudentRegistration = async (req: ExpressRequest, res: Respon
             firstName: updateData.firstName || user.firstName,
             lastName: updateData.lastName || user.lastName,
             middleName: updateData.middleName || user.middleName,
-            email: updateData.email || user.email,
-            phoneNumber: updateData.contactNumber || user.phoneNumber
+            email: updateData.email || user.email
         };
         await user.update(userUpdateData);
         console.log('✅ User data updated successfully');
@@ -1150,10 +1149,15 @@ export const getStudentBalance = async (req: ExpressRequest, res: Response, next
             return;
         }
 
-        // For now, return a default balance of 0
-        // In a real system, this would query a billing/balance table
+        // Query the Accounting table for the student's balance
+        const accounting = await AccountingModel.findOne({
+            where: { studentId: userId }
+        });
+
+        const balance = accounting ? accounting.balance : 0.00;
+
         res.json({
-            tuitionBalance: 0,
+            tuitionBalance: balance,
             message: 'Balance retrieved successfully'
         });
     } catch (error) {
@@ -1256,5 +1260,90 @@ export const checkDuplicateFullName = async (req: Request, res: Response, next: 
     } catch (error) {
         console.error('Error checking duplicate full name:', error);
         next(error);
+    }
+};
+
+/**
+ * Submit balance inquiry (Student function)
+ */
+export const submitBalanceInquiry = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+        const { message } = req.body;
+
+        console.log('🔍 Balance inquiry - User ID:', userId);
+        console.log('🔍 Balance inquiry - Message:', message);
+
+        if (!userId) {
+            res.status(401).json({
+                success: false,
+                message: 'User not authenticated'
+            });
+            return;
+        }
+
+        // Get student info
+        const student = await UserModel.findByPk(userId);
+        if (!student) {
+            res.status(404).json({
+                success: false,
+                message: 'Student not found'
+            });
+            return;
+        }
+
+        console.log('🔍 Balance inquiry - Student found:', student.firstName, student.lastName);
+
+        // Create notification for accounting staff
+        // Find all users with accounting role
+        const accountingUsers = await UserModel.findAll({
+            where: { role: 'accounting' }
+        });
+
+        console.log('🔍 Balance inquiry - Accounting users found:', accountingUsers.length);
+
+        // If no accounting users found, create notification for admin users as fallback
+        let targetUsers = accountingUsers;
+        if (targetUsers.length === 0) {
+            console.log('🔍 Balance inquiry - No accounting users found, using admin users as fallback');
+            targetUsers = await UserModel.findAll({
+                where: { role: 'admin' }
+            });
+        }
+
+        if (targetUsers.length === 0) {
+            console.log('🔍 Balance inquiry - No admin users found either');
+            res.status(500).json({
+                success: false,
+                message: 'No accounting or admin users found to receive the inquiry'
+            });
+            return;
+        }
+
+        // Create notifications for all target users
+        const notifications = targetUsers.map(targetUser => ({
+            userId: targetUser.id,
+            type: 'balance_inquiry',
+            message: `${student.firstName} ${student.lastName} (${student.idNumber}) is asking about their tuition balance.`,
+            requestId: undefined, // Set to undefined for balance inquiries since it's not a request
+            isRead: false
+        }));
+
+        console.log('🔍 Balance inquiry - Creating notifications:', notifications.length);
+
+        await NotificationModel.bulkCreate(notifications);
+
+        console.log('🔍 Balance inquiry - Notifications created successfully');
+
+        res.json({
+            success: true,
+            message: 'Balance inquiry submitted successfully'
+        });
+    } catch (error) {
+        console.error('Error submitting balance inquiry:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to submit balance inquiry'
+        });
     }
 };
