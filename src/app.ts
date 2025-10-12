@@ -49,12 +49,20 @@ app.set('json spaces', 7);
 const corsOptions = {
     origin: isProduction
         ? [
-            process.env.FRONTEND_URL || 'https://benedictocollege-rms.onrender.com']
+            'https://benedictocollege-rms.onrender.com',
+            process.env.FRONTEND_URL || 'https://benedictocollege-rms.onrender.com'
+        ]
         : ['http://localhost:3000', 'http://localhost:3001'],
     credentials: true,
     optionsSuccessStatus: 200
 };
 app.use(cors(corsOptions));
+
+// Debug CORS configuration
+if (isProduction) {
+    console.log('🔧 CORS Configuration:', corsOptions);
+    console.log('🌐 Frontend URL:', process.env.FRONTEND_URL);
+}
 
 app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
