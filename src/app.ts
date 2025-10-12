@@ -49,7 +49,7 @@ app.set('json spaces', 7);
 const corsOptions = {
     origin: isProduction
         ? [
-            process.env.FRONTEND_URL || 'https://front-end.onrender.com']
+            process.env.FRONTEND_URL || 'https://benedictocollege-rms.onrender.com']
         : ['http://localhost:3000', 'http://localhost:3001'],
     credentials: true,
     optionsSuccessStatus: 200

@@ -51,9 +51,7 @@ export const sequelize = new Sequelize({
         bigNumberStrings: true,
         dateStrings: true,
         decimalNumbers: true,
-        connectTimeout: 60000,
-        acquireTimeout: 60000,
-        timeout: 60000
+        connectTimeout: 60000
     },
     logging: isProduction ? false : console.log,
     pool: {
