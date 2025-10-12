@@ -4,7 +4,8 @@ import {
     getPaymentsByStudent, 
     processPayment, 
     getPaymentStatus, 
-    getPendingPayments 
+    getPendingPayments,
+    getCompletedPayments 
 } from '../controllers/paymentController';
 import { adminSessionAuthMiddleware, accountingSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
@@ -24,5 +25,8 @@ router.get('/status/:requestId', accountingSessionAuthMiddleware, getPaymentStat
 
 // Get pending payments (for accounting dashboard)
 router.get('/pending', accountingSessionAuthMiddleware, getPendingPayments);
+
+// Get completed payments (for accounting archive)
+router.get('/completed', accountingSessionAuthMiddleware, getCompletedPayments);
 
 export default router;

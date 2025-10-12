@@ -110,7 +110,6 @@ const getAllStudentAccounts = (req, res, next) => __awaiter(void 0, void 0, void
                 middleName: student.middleName,
                 gender: (registration === null || registration === void 0 ? void 0 : registration.gender) || 'N/A',
                 email: student.email,
-                phoneNumber: student.phoneNumber,
                 profilePhoto: student.profilePhoto, // Add profile photo field
                 isRegistered: !!registration,
                 course: 'Bachelor of Science in Information Technology', // BSIT is the course

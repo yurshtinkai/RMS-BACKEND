@@ -1,8 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
-import { UserModel } from '../database';
+import { UserModel, sequelize } from '../database';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
+import { Transaction } from 'sequelize';
 
 // Configure upload directory
 const UPLOAD_DIR = path.join(__dirname, '../../uploads/profile-photos');
@@ -16,15 +17,20 @@ if (!fs.existsSync(UPLOAD_DIR)) {
 
 export const uploadProfilePhoto = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+        console.log('📸 Registrar photo upload started');
+        
         if (!req.file) {
+            console.log('❌ No file uploaded');
             res.status(400).json({ message: 'No file uploaded' });
             return;
         }
 
         const { studentId } = req.params;
+        console.log('📸 Student ID from params:', studentId);
         
         // Validate file type
         if (!ALLOWED_TYPES.includes(req.file.mimetype)) {
+            console.log('❌ Invalid file type:', req.file.mimetype);
             // Delete uploaded file
             fs.unlinkSync(req.file.path);
             res.status(400).json({ 
@@ -35,6 +41,7 @@ export const uploadProfilePhoto = async (req: Request, res: Response, next: Next
 
         // Validate file size
         if (req.file.size > MAX_FILE_SIZE) {
+            console.log('❌ File too large:', req.file.size);
             // Delete uploaded file
             fs.unlinkSync(req.file.path);
             res.status(400).json({ 
@@ -53,26 +60,52 @@ export const uploadProfilePhoto = async (req: Request, res: Response, next: Next
 
         // Generate URL for the photo
         const photoUrl = `/uploads/profile-photos/${fileName}`;
+        console.log('📸 Registrar photo uploaded successfully:', {
+            fileName,
+            photoUrl,
+            fullPath: newFilePath,
+            studentId
+        });
 
         // Update user profile with photo URL
-        const user = await UserModel.findByPk(studentId);
+        console.log('📸 Fetching user from database...');
+        const user = await UserModel.findOne({ where: { idNumber: studentId } });
         if (!user) {
+            console.log('❌ Student not found in database');
             // Delete uploaded file
             fs.unlinkSync(newFilePath);
             res.status(404).json({ message: 'Student not found' });
             return;
         }
 
+        console.log('📸 Student found:', { id: user.id, idNumber: user.idNumber, role: user.role });
+
         // Delete old photo if exists
         if (user.profilePhoto) {
+            console.log('📸 Deleting old registrar photo:', user.profilePhoto);
             const oldPhotoPath = path.join(__dirname, '../..', user.profilePhoto);
             if (fs.existsSync(oldPhotoPath)) {
                 fs.unlinkSync(oldPhotoPath);
+                console.log('📸 Old registrar photo deleted');
             }
         }
 
         // Update user profile
-        await user.update({ profilePhoto: photoUrl });
+        console.log('📸 Updating user with new registrar photo URL...');
+        
+        // Use transaction to prevent conflicts
+        const transaction = await sequelize.transaction();
+        try {
+            await user.update({ profilePhoto: photoUrl }, { transaction });
+            await transaction.commit();
+            console.log('📸 User updated successfully');
+        } catch (error) {
+            await transaction.rollback();
+            console.error('❌ Transaction failed, rolling back:', error);
+            // Delete uploaded file
+            fs.unlinkSync(newFilePath);
+            throw error;
+        }
 
         res.json({ 
             message: 'Profile photo uploaded successfully',
@@ -80,7 +113,7 @@ export const uploadProfilePhoto = async (req: Request, res: Response, next: Next
         });
 
     } catch (error) {
-        console.error('Error uploading profile photo:', error);
+        console.error('❌ Error uploading profile photo:', error);
         next(error);
     }
 };
@@ -89,7 +122,7 @@ export const deleteProfilePhoto = async (req: Request, res: Response, next: Next
     try {
         const { studentId } = req.params;
 
-        const user = await UserModel.findByPk(studentId);
+        const user = await UserModel.findOne({ where: { idNumber: studentId } });
         if (!user) {
             res.status(404).json({ message: 'Student not found' });
             return;
@@ -118,7 +151,7 @@ export const getProfilePhoto = async (req: Request, res: Response, next: NextFun
     try {
         const { studentId } = req.params;
 
-        const user = await UserModel.findByPk(studentId);
+        const user = await UserModel.findOne({ where: { idNumber: studentId } });
         if (!user) {
             res.status(404).json({ message: 'Student not found' });
             return;

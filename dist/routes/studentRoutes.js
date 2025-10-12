@@ -10,6 +10,7 @@ const authMiddleware_1 = require("../middleware/authMiddleware");
 const sessionAuthMiddleware_1 = require("../middleware/sessionAuthMiddleware");
 const router = express_1.default.Router();
 router.get('/me/balance', sessionAuthMiddleware_1.studentSessionAuthMiddleware, accountingController_1.getMyBalance);
+router.post('/balance-inquiry', sessionAuthMiddleware_1.studentSessionAuthMiddleware, studentController_1.submitBalanceInquiry);
 // Student registration (no auth required - this creates the account)
 router.post('/register', studentController_1.registerStudent);
 // Debug endpoint
@@ -26,8 +27,6 @@ router.delete('/:id', sessionAuthMiddleware_1.adminSessionAuthMiddleware, studen
 router.post('/create-and-enroll', sessionAuthMiddleware_1.adminSessionAuthMiddleware, studentController_1.createAndEnrollStudent);
 // Complete student registration with permanent data (requires session authentication)
 router.post('/complete-registration', sessionAuthMiddleware_1.studentSessionAuthMiddleware, studentController_1.completeStudentRegistration);
-// Get student balance (requires session authentication)
-router.get('/me/balance', sessionAuthMiddleware_1.studentSessionAuthMiddleware, studentController_1.getStudentBalance);
 // Get student registration data by user ID (admin only)
 router.get('/registration/:userId', studentController_1.getStudentRegistrationData);
 // Get student enrolled subjects by year level and semester

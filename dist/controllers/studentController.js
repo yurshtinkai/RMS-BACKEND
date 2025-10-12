@@ -9,7 +9,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.checkDuplicateFullName = exports.checkDuplicateIdNumber = exports.getStudentBalance = exports.updateApprovedRegistrationsToEnrolled = exports.updateStudentRegistration = exports.searchUserByIdNumber = exports.getCurrentStudentProfile = exports.debugStudentRegistration = exports.registerStudent = exports.deleteStudent = exports.updateStudent = exports.getRegistrationStatus = exports.createAndEnrollStudent = exports.getStudentEnrolledSubjects = exports.getStudentRegistrationData = exports.getStudentDetails = exports.getAllStudents = exports.completeStudentRegistration = void 0;
+exports.submitBalanceInquiry = exports.checkDuplicateFullName = exports.checkDuplicateIdNumber = exports.getStudentBalance = exports.updateApprovedRegistrationsToEnrolled = exports.updateStudentRegistration = exports.searchUserByIdNumber = exports.getCurrentStudentProfile = exports.debugStudentRegistration = exports.registerStudent = exports.deleteStudent = exports.updateStudent = exports.getRegistrationStatus = exports.createAndEnrollStudent = exports.getStudentEnrolledSubjects = exports.getStudentRegistrationData = exports.getStudentDetails = exports.getAllStudents = exports.completeStudentRegistration = void 0;
 const sequelize_1 = require("sequelize");
 const database_1 = require("../database");
 const scheduleController_1 = require("./scheduleController");
@@ -341,8 +341,7 @@ const getAllStudents = (req, res, next) => __awaiter(void 0, void 0, void 0, fun
                 middleName: student.middleName,
                 gender: (registration === null || registration === void 0 ? void 0 : registration.gender) || 'N/A',
                 email: student.email,
-                phoneNumber: student.phoneNumber,
-                profilePhoto: student.profilePhoto || null, // Return null if no profile photo
+                profilePhoto: student.profilePhoto || null, // Return registrar-uploaded photo for admin view
                 isRegistered: !!registration,
                 course: 'Bachelor of Science in Information Technology', // BSIT is the course
                 studentNumber: student.idNumber,
@@ -392,7 +391,7 @@ const getStudentDetails = (req, res, next) => __awaiter(void 0, void 0, void 0, 
         // StudentModel and CourseModel are not available, so we'll work with registration data only
         let studentDetails = null;
         // Combine user and registration data
-        const studentData = Object.assign(Object.assign({}, student.toJSON()), { studentDetails: null, registration: studentRegistration ? {
+        const studentData = Object.assign(Object.assign({}, student.toJSON()), { profilePhoto: student.profilePhoto || null, studentDetails: null, registration: studentRegistration ? {
                 yearLevel: studentRegistration.yearLevel,
                 semester: studentRegistration.semester,
                 email: studentRegistration.email,
@@ -843,7 +842,6 @@ const getCurrentStudentProfile = (req, res, next) => __awaiter(void 0, void 0, v
                 lastName: user.lastName,
                 middleName: user.middleName,
                 email: '', // No email available without registration
-                phoneNumber: user.phoneNumber,
                 profilePhoto: user.profilePhoto || null,
                 fullName: `${user.firstName} ${user.lastName} ${user.middleName || ''}`.trim(),
                 studentNumber: user.idNumber,
@@ -872,8 +870,7 @@ const getCurrentStudentProfile = (req, res, next) => __awaiter(void 0, void 0, v
             lastName: user.lastName,
             middleName: user.middleName,
             email: registration.email || '', // Get email from registration since users table doesn't have email column
-            phoneNumber: user.phoneNumber,
-            profilePhoto: user.profilePhoto || null, // Return null if no profile photo (frontend will handle default)
+            profilePhoto: user.studentSelfProfilePhoto || null, // Return student self-uploaded photo (frontend will handle default)
             fullName: `${user.firstName} ${user.lastName} ${user.middleName || ''}`.trim(),
             studentNumber: user.idNumber,
             currentYearLevel: registration.yearLevel,
@@ -906,7 +903,7 @@ const searchUserByIdNumber = (req, res, next) => __awaiter(void 0, void 0, void 
         console.log('🔍 Searching for user with ID number:', idNumber);
         const user = yield database_1.UserModel.findOne({
             where: { idNumber },
-            attributes: ['id', 'idNumber', 'firstName', 'lastName', 'middleName', 'email', 'phoneNumber', 'role']
+            attributes: ['id', 'idNumber', 'firstName', 'lastName', 'middleName', 'email', 'role']
         });
         if (!user) {
             res.status(404).json({ message: 'User not found' });
@@ -949,8 +946,7 @@ const updateStudentRegistration = (req, res, next) => __awaiter(void 0, void 0, 
             firstName: updateData.firstName || user.firstName,
             lastName: updateData.lastName || user.lastName,
             middleName: updateData.middleName || user.middleName,
-            email: updateData.email || user.email,
-            phoneNumber: updateData.contactNumber || user.phoneNumber
+            email: updateData.email || user.email
         };
         yield user.update(userUpdateData);
         console.log('✅ User data updated successfully');
@@ -1017,10 +1013,13 @@ const getStudentBalance = (req, res, next) => __awaiter(void 0, void 0, void 0, 
             res.status(401).json({ message: 'User not authenticated' });
             return;
         }
-        // For now, return a default balance of 0
-        // In a real system, this would query a billing/balance table
+        // Query the Accounting table for the student's balance
+        const accounting = yield database_1.AccountingModel.findOne({
+            where: { studentId: userId }
+        });
+        const balance = accounting ? accounting.balance : 0.00;
         res.json({
-            tuitionBalance: 0,
+            tuitionBalance: balance,
             message: 'Balance retrieved successfully'
         });
     }
@@ -1115,3 +1114,77 @@ const checkDuplicateFullName = (req, res, next) => __awaiter(void 0, void 0, voi
     }
 });
 exports.checkDuplicateFullName = checkDuplicateFullName;
+/**
+ * Submit balance inquiry (Student function)
+ */
+const submitBalanceInquiry = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    try {
+        const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
+        const { message } = req.body;
+        console.log('🔍 Balance inquiry - User ID:', userId);
+        console.log('🔍 Balance inquiry - Message:', message);
+        if (!userId) {
+            res.status(401).json({
+                success: false,
+                message: 'User not authenticated'
+            });
+            return;
+        }
+        // Get student info
+        const student = yield database_1.UserModel.findByPk(userId);
+        if (!student) {
+            res.status(404).json({
+                success: false,
+                message: 'Student not found'
+            });
+            return;
+        }
+        console.log('🔍 Balance inquiry - Student found:', student.firstName, student.lastName);
+        // Create notification for accounting staff
+        // Find all users with accounting role
+        const accountingUsers = yield database_1.UserModel.findAll({
+            where: { role: 'accounting' }
+        });
+        console.log('🔍 Balance inquiry - Accounting users found:', accountingUsers.length);
+        // If no accounting users found, create notification for admin users as fallback
+        let targetUsers = accountingUsers;
+        if (targetUsers.length === 0) {
+            console.log('🔍 Balance inquiry - No accounting users found, using admin users as fallback');
+            targetUsers = yield database_1.UserModel.findAll({
+                where: { role: 'admin' }
+            });
+        }
+        if (targetUsers.length === 0) {
+            console.log('🔍 Balance inquiry - No admin users found either');
+            res.status(500).json({
+                success: false,
+                message: 'No accounting or admin users found to receive the inquiry'
+            });
+            return;
+        }
+        // Create notifications for all target users
+        const notifications = targetUsers.map(targetUser => ({
+            userId: targetUser.id,
+            type: 'balance_inquiry',
+            message: `${student.firstName} ${student.lastName} (${student.idNumber}) is asking about their tuition balance.`,
+            requestId: undefined, // Set to undefined for balance inquiries since it's not a request
+            isRead: false
+        }));
+        console.log('🔍 Balance inquiry - Creating notifications:', notifications.length);
+        yield database_1.NotificationModel.bulkCreate(notifications);
+        console.log('🔍 Balance inquiry - Notifications created successfully');
+        res.json({
+            success: true,
+            message: 'Balance inquiry submitted successfully'
+        });
+    }
+    catch (error) {
+        console.error('Error submitting balance inquiry:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to submit balance inquiry'
+        });
+    }
+});
+exports.submitBalanceInquiry = submitBalanceInquiry;

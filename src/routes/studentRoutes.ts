@@ -18,13 +18,15 @@ import {
     updateApprovedRegistrationsToEnrolled,
     getStudentBalance,
     checkDuplicateIdNumber,
-    checkDuplicateFullName
+    checkDuplicateFullName,
+    submitBalanceInquiry
 } from '../controllers/studentController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { studentSessionAuthMiddleware, adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 router.get('/me/balance', studentSessionAuthMiddleware, getMyBalance);
+router.post('/balance-inquiry', studentSessionAuthMiddleware, submitBalanceInquiry);
 // Student registration (no auth required - this creates the account)
 router.post('/register', registerStudent);
 
@@ -47,9 +49,6 @@ router.post('/create-and-enroll', adminSessionAuthMiddleware, createAndEnrollStu
 
 // Complete student registration with permanent data (requires session authentication)
 router.post('/complete-registration', studentSessionAuthMiddleware, completeStudentRegistration);
-
-// Get student balance (requires session authentication)
-router.get('/me/balance', studentSessionAuthMiddleware, getStudentBalance);
 
 // Get student registration data by user ID (admin only)
 router.get('/registration/:userId', getStudentRegistrationData);

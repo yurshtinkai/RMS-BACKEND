@@ -10,7 +10,6 @@
     "dev:watch": "nodemon",
     "dev:local": "nodemon src/app.ts",
     "migrate": "node migrate-database.js",
-    "test-registration": "node test-registration.js",
     "test-db": "node start-server.js",
     "postinstall": "npm run build"
   },

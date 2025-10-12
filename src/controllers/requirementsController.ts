@@ -59,7 +59,7 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
     fs.renameSync(documentFile.path, newFilePath);
 
     // Generate URL for the document
-    const documentUrl = `/api/uploads/requirements/${fileName}`;
+    const documentUrl = `/uploads/requirements/${fileName}`;
 
     // Check if requirement already exists for this student and type
     let requirement = await RequirementsModel.findOne({

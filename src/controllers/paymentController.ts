@@ -207,6 +207,53 @@ export const getPaymentStatus = async (req: ExpressRequest, res: Response, next:
 };
 
 /**
+ * Get completed payments (for accounting archive view)
+ */
+export const getCompletedPayments = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        console.log('🔍 Fetching completed payments...');
+        
+        const completedRequests = await RequestModel.findAll({
+            where: { 
+                status: 'payment_approved' 
+            },
+            order: [['createdAt', 'DESC']]
+        });
+
+        console.log('📋 Found completed requests:', completedRequests.length);
+
+        // Get student info for each request
+        const requestsWithStudents = await Promise.all(
+            completedRequests.map(async (request) => {
+                const student = await UserModel.findByPk(request.studentId);
+                return {
+                    ...request.toJSON(),
+                    student: student ? {
+                        id: student.id,
+                        firstName: student.firstName,
+                        lastName: student.lastName,
+                        idNumber: student.idNumber
+                    } : null
+                };
+            })
+        );
+
+        console.log('✅ Completed requests with student data:', requestsWithStudents.length);
+
+        res.json({
+            success: true,
+            data: requestsWithStudents
+        });
+    } catch (error) {
+        console.error('Error fetching completed payments:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch completed payments'
+        });
+    }
+};
+
+/**
  * Get pending payments (for accounting dashboard)
  */
 export const getPendingPayments = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {

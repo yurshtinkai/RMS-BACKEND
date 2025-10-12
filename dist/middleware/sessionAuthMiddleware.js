@@ -9,7 +9,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.studentSessionAuthMiddleware = exports.allRolesSessionAuthMiddleware = exports.adminOrAccountingSessionAuthMiddleware = exports.accountingSessionAuthMiddleware = exports.adminSessionAuthMiddleware = exports.sessionAuthMiddleware = void 0;
+exports.studentProfilePhotoAuthMiddleware = exports.studentSessionAuthMiddleware = exports.allRolesSessionAuthMiddleware = exports.adminOrAccountingSessionAuthMiddleware = exports.accountingSessionAuthMiddleware = exports.adminSessionAuthMiddleware = exports.sessionAuthMiddleware = void 0;
 const database_1 = require("../database");
 const sequelize_1 = require("sequelize");
 const sessionAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
@@ -88,8 +88,9 @@ const adminSessionAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0,
             res.status(401).json({ message: 'User not found' });
             return;
         }
-        // Check if user is an admin
-        if (user.role !== 'admin') {
+        // Check if user is an admin or accounting
+        if (user.role !== 'admin' && user.role !== 'accounting') {
+            console.log('🔐 User role is not admin or accounting:', user.role);
             res.status(403).json({ message: 'Access restricted to administrators only' });
             return;
         }
@@ -308,3 +309,60 @@ const studentSessionAuthMiddleware = (req, res, next) => __awaiter(void 0, void 
     }
 });
 exports.studentSessionAuthMiddleware = studentSessionAuthMiddleware;
+const studentProfilePhotoAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    try {
+        // Get session token from cookies or headers
+        const sessionToken = ((_a = req.cookies) === null || _a === void 0 ? void 0 : _a.sessionToken) || req.headers['x-session-token'];
+        if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
+            res.status(401).json({ message: 'No session token provided' });
+            return;
+        }
+        // Find valid session in database
+        const session = yield database_1.UserSessionModel.findOne({
+            where: {
+                sessionToken: sessionToken,
+                expiresAt: {
+                    [sequelize_1.Op.gt]: new Date() // expiresAt > current time
+                }
+            }
+        });
+        if (!session) {
+            res.status(401).json({ message: 'Invalid or expired session' });
+            return;
+        }
+        // Get user details separately
+        const user = yield database_1.UserModel.findByPk(session.userId);
+        if (!user) {
+            res.status(401).json({ message: 'User not found' });
+            return;
+        }
+        // Check if user is a student or admin (admins can also upload photos for students)
+        if (user.role !== 'student' && user.role !== 'admin') {
+            res.status(403).json({ message: 'Access restricted to students and administrators only' });
+            return;
+        }
+        // If user is a student, they can only upload their own profile photo
+        if (user.role === 'student') {
+            const requestedStudentId = req.params.studentId;
+            if (user.idNumber !== requestedStudentId) {
+                res.status(403).json({ message: 'Students can only upload their own profile photos' });
+                return;
+            }
+        }
+        // Set user info in request
+        req.user = {
+            id: session.userId,
+            role: user.role,
+            idNumber: user.idNumber,
+            firstName: user.firstName,
+            lastName: user.lastName
+        };
+        next();
+    }
+    catch (error) {
+        console.error('Student profile photo auth error:', error);
+        res.status(500).json({ message: 'Authentication error' });
+    }
+});
+exports.studentProfilePhotoAuthMiddleware = studentProfilePhotoAuthMiddleware;

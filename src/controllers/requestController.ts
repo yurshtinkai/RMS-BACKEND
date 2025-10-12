@@ -1,5 +1,6 @@
 import { Request as ExpressRequest, Response, NextFunction } from 'express';
 import { UserModel, RequestModel, NotificationModel, PaymentModel } from '../database';
+import { Op } from 'sequelize';
 import path from 'path';
 
 /**
@@ -46,6 +47,27 @@ export const createRequest = async (req: ExpressRequest, res: Response, next: Ne
         // Use studentId from request body if provided (for admin/registrar creating requests for students)
         // Otherwise use the authenticated user's ID (for students creating their own requests)
         const targetStudentId = studentId || userId;
+
+        // Check for existing pending requests for the same document type
+        // Only apply this validation for student-initiated requests (not registrar-initiated)
+        if (!studentId) {
+            const existingRequest = await RequestModel.findOne({
+                where: {
+                    studentId: targetStudentId,
+                    documentType: documentType,
+                    status: {
+                        [Op.in]: ['pending', 'payment_required', 'payment_pending', 'payment_approved']
+                    }
+                }
+            });
+
+            if (existingRequest) {
+                res.status(400).json({ 
+                    message: `You already requested this ${documentType.toLowerCase()}. Please wait for the approval by registrar.` 
+                });
+                return;
+            }
+        }
 
         // Create the request
         const newRequest = await RequestModel.create({
