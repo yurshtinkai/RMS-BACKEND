@@ -104,13 +104,19 @@ export const initUser = (sequelize: Sequelize) => {
         tableName: 'users',
         hooks: {
             beforeCreate: async (user: User) => {
-                const salt = await bcrypt.genSalt(10);
-                user.password = await bcrypt.hash(user.password, salt);
+                // Only hash if password is not already hashed
+                if (!user.password.startsWith('$2b$')) {
+                    const salt = await bcrypt.genSalt(10);
+                    user.password = await bcrypt.hash(user.password, salt);
+                }
             },
             beforeUpdate: async (user: User) => {
                 if (user.changed('password')) {
-                    const salt = await bcrypt.genSalt(10);
-                    user.password = await bcrypt.hash(user.password, salt);
+                    // Only hash if password is not already hashed
+                    if (!user.password.startsWith('$2b$')) {
+                        const salt = await bcrypt.genSalt(10);
+                        user.password = await bcrypt.hash(user.password, salt);
+                    }
                 }
             },
         },
