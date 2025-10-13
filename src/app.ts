@@ -96,33 +96,6 @@ app.get('/health', (req: Request, res: Response) => {
     });
 });
 
-// Temporary password fix endpoint (remove after use)
-app.post('/fix-passwords', async (req: Request, res: Response) => {
-    try {
-        const bcrypt = require('bcrypt');
-        const { UserModel } = require('./database');
-        
-        // Fix admin password
-        const adminUser = await UserModel.findOne({ where: { idNumber: 'A001' } });
-        if (adminUser) {
-            const salt = await bcrypt.genSalt(10);
-            const newHash = await bcrypt.hash('adminpass', salt);
-            await adminUser.update({ password: newHash });
-        }
-        
-        // Fix accounting password
-        const accountingUser = await UserModel.findOne({ where: { idNumber: 'ACC01' } });
-        if (accountingUser) {
-            const salt = await bcrypt.genSalt(10);
-            const newHash = await bcrypt.hash('accpass', salt);
-            await accountingUser.update({ password: newHash });
-        }
-        
-        res.json({ message: 'Passwords fixed successfully!' });
-    } catch (error) {
-        res.status(500).json({ error: 'Failed to fix passwords' });
-    }
-});
 // --- Routes ---
 app.use('/api/auth', authRoutes);
 app.use('/api/requests', requestRoutes);
