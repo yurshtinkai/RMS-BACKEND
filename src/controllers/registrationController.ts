@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { UserModel } from '../database';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 
 interface ExpressRequest extends Request {
     user?: {
