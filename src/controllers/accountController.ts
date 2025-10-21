@@ -8,6 +8,85 @@ import {
 } from '../database';
 import { Op, QueryTypes } from 'sequelize';
 
+// Get current admin/accounting user profile
+export const getAdminProfile = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        if (!req.user) {
+            res.status(401).json({ message: 'Not authenticated' });
+            return;
+        }
+
+        const user = await UserModel.findByPk(req.user.id);
+        if (!user) {
+            res.status(404).json({ message: 'User not found' });
+            return;
+        }
+
+        res.json({
+            id: user.id,
+            idNumber: user.idNumber,
+            firstName: user.firstName,
+            middleName: user.middleName,
+            lastName: user.lastName,
+            email: user.email,
+            role: user.role,
+            isActive: user.isActive,
+            createdAt: user.createdAt,
+            updatedAt: user.updatedAt
+        });
+    } catch (error) {
+        console.error('Error getting admin profile:', error);
+        next(error);
+    }
+};
+
+// Change password for admin/accounting users
+export const changeAdminPassword = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        if (!req.user) {
+            res.status(401).json({ message: 'Not authenticated' });
+            return;
+        }
+
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            res.status(400).json({ message: 'Current password and new password are required' });
+            return;
+        }
+
+        if (newPassword.length < 6) {
+            res.status(400).json({ message: 'New password must be at least 6 characters long' });
+            return;
+        }
+
+        const user = await UserModel.findByPk(req.user.id);
+        if (!user) {
+            res.status(404).json({ message: 'User not found' });
+            return;
+        }
+
+        // Verify current password
+        const bcrypt = require('bcryptjs');
+        const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.password);
+        if (!isCurrentPasswordValid) {
+            res.status(400).json({ message: 'Current password is incorrect' });
+            return;
+        }
+
+        // Hash new password
+        const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+
+        // Update password
+        await user.update({ password: hashedNewPassword });
+
+        res.json({ message: 'Password changed successfully' });
+    } catch (error) {
+        console.error('Error changing admin password:', error);
+        next(error);
+    }
+};
+
 // Helper function to generate a new random password
 const generatePassword = (length: number = 6): string => {
     return Math.random().toString().substring(2, 2 + length);
@@ -177,6 +256,98 @@ export const resetStudentPassword = async (req: ExpressRequest, res: Response, n
 
     } catch (error) {
         next(error);
+    }
+};
+
+// Update admin/accounting user profile
+export const updateAdminProfile = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        if (!req.user) {
+            res.status(401).json({ message: 'Not authenticated' });
+            return;
+        }
+
+        const { firstName, middleName, lastName, email, idNumber } = req.body;
+
+        // Validate required fields
+        if (!firstName || !lastName || !email || !idNumber) {
+            res.status(400).json({ message: 'First name, last name, email, and ID number are required' });
+            return;
+        }
+
+        // Validate email format
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            res.status(400).json({ message: 'Invalid email format' });
+            return;
+        }
+
+        // Check if email is already taken by another user
+        const existingUserByEmail = await UserModel.findOne({
+            where: {
+                email: email,
+                id: { [Op.ne]: req.user.id }
+            }
+        });
+
+        if (existingUserByEmail) {
+            res.status(400).json({ message: 'Email is already taken by another user' });
+            return;
+        }
+
+        // Check if ID number is already taken by another user
+        const existingUserByIdNumber = await UserModel.findOne({
+            where: {
+                idNumber: idNumber,
+                id: { [Op.ne]: req.user.id }
+            }
+        });
+
+        if (existingUserByIdNumber) {
+            res.status(400).json({ message: 'ID number is already taken by another user' });
+            return;
+        }
+
+        // Update user profile
+        const [updatedRowsCount] = await UserModel.update({
+            firstName: firstName.trim(),
+            middleName: middleName ? middleName.trim() : null,
+            lastName: lastName.trim(),
+            email: email.trim(),
+            idNumber: idNumber.trim()
+        }, {
+            where: { id: req.user.id }
+        });
+
+        if (updatedRowsCount === 0) {
+            res.status(404).json({ message: 'User not found' });
+            return;
+        }
+
+        // Get updated user data
+        const updatedUser = await UserModel.findByPk(req.user.id);
+        if (!updatedUser) {
+            res.status(404).json({ message: 'User not found after update' });
+            return;
+        }
+
+        res.json({
+            message: 'Profile updated successfully',
+            user: {
+                id: updatedUser.id,
+                idNumber: updatedUser.idNumber,
+                firstName: updatedUser.firstName,
+                middleName: updatedUser.middleName,
+                lastName: updatedUser.lastName,
+                email: updatedUser.email,
+                role: updatedUser.role,
+                createdAt: updatedUser.createdAt
+            }
+        });
+
+    } catch (error) {
+        console.error('Error updating admin profile:', error);
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 // --- END: Add this new function ---

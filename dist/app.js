@@ -15,6 +15,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config({ path: '.env' });
 const express_1 = __importDefault(require("express"));
+const logger_1 = require("./utils/logger");
 const cors_1 = __importDefault(require("cors"));
 const path_1 = __importDefault(require("path"));
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
@@ -56,22 +57,26 @@ app.set('json spaces', 7);
 const corsOptions = {
     origin: isProduction
         ? [
-            process.env.FRONTEND_URL || 'https://rms-front-9our.onrender.com',
-            'https://rms-front-0hm1.onrender.com',
-            'https://rms-front-v8xi.onrender.com',
-            'https://ly-ann-kate-candido.onrender.com',
-            'https://rms-front-ixef.onrender.com',
-            'https://rms-front-bxkx.onrender.com',
-            'https://rms-frontend.onrender.com'
+            'https://benedictocollege-rms.onrender.com',
+            process.env.FRONTEND_URL || 'https://benedictocollege-rms.onrender.com'
         ]
         : ['http://localhost:3000', 'http://localhost:3001'],
     credentials: true,
     optionsSuccessStatus: 200
 };
 app.use((0, cors_1.default)(corsOptions));
+// Debug CORS configuration
+if (isProduction) {
+    console.log('🔧 CORS Configuration:', corsOptions);
+    console.log('🌐 Frontend URL:', process.env.FRONTEND_URL);
+}
 app.use((0, cookie_parser_1.default)());
 app.use(express_1.default.json({ limit: '10mb' }));
 app.use(express_1.default.urlencoded({ extended: true, limit: '10mb' }));
+// Production request logging
+if (isProduction) {
+    app.use(logger_1.requestLogger);
+}
 // Serve static files from the project's root 'uploads' directory
 app.use('/api/uploads', express_1.default.static(path_1.default.resolve(process.cwd(), 'uploads')));
 // Test endpoint to verify static file serving
@@ -125,7 +130,7 @@ app.use('/api/settings', settingsRoutes_1.default);
 app.use('/api/activity-logs', activityLogRoutes_1.default);
 // --- Error Handling Middleware ---
 const errorHandlerMiddleware = (err, req, res, next) => {
-    console.error("An error occurred:", err.message);
+    logger_1.logger.error("An error occurred:", err.message);
     // Handle multer errors specifically
     if (err.code === 'LIMIT_FILE_SIZE') {
         res.status(400).json({ message: 'File too large. Maximum size is 5MB.' });
@@ -149,27 +154,27 @@ const startServer = () => __awaiter(void 0, void 0, void 0, function* () {
     try {
         // Initialize database and sync all models
         yield (0, database_1.connectAndInitialize)();
-        console.log('🚀 Server starting up...');
+        logger_1.logger.info('🚀 Server starting up...');
         // Automatically seed BSIT curriculum and schedules
         try {
-            console.log('🌱 Starting automatic data seeding...');
+            logger_1.logger.info('🌱 Starting automatic data seeding...');
             yield (0, seedData_1.seedInitialData)();
-            console.log('✅ Automatic seeding completed successfully!');
+            logger_1.logger.info('✅ Automatic seeding completed successfully!');
         }
         catch (seedError) {
-            console.warn('⚠️  Warning: Automatic seeding failed, but server will continue:', seedError);
+            logger_1.logger.warn('⚠️  Warning: Automatic seeding failed, but server will continue:', seedError);
         }
         // Start the server
         app.listen(PORT, () => {
-            console.log(`✅ Server running on port ${PORT}`);
-            console.log(`🌐 API available at: http://localhost:${PORT}/api`);
-            console.log(`📚 Database tables created/verified automatically`);
-            console.log(`🌱 BSIT curriculum and schedules seeded automatically`);
-            console.log(`🔑 Sample users created for testing`);
+            logger_1.logger.info(`✅ Server running on port ${PORT}`);
+            logger_1.logger.info(`🌐 API available at: http://localhost:${PORT}/api`);
+            logger_1.logger.info(`📚 Database tables created/verified automatically`);
+            logger_1.logger.info(`🌱 BSIT curriculum and schedules seeded automatically`);
+            logger_1.logger.info(`🔑 Sample users created for testing`);
         });
     }
     catch (err) {
-        console.error('❌ Unable to start the server:', err);
+        logger_1.logger.error('❌ Unable to start the server:', err);
         process.exit(1);
     }
 });

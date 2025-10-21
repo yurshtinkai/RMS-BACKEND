@@ -291,15 +291,41 @@ export const deleteRequest = async (req: ExpressRequest, res: Response, next: Ne
     try {
         const { id } = req.params;
 
-        const request = await RequestModel.findByPk(id);
+        const request = await RequestModel.findByPk(id, {
+            include: [
+                {
+                    model: UserModel,
+                    as: 'student',
+                    attributes: ['id', 'firstName', 'lastName', 'idNumber']
+                }
+            ]
+        });
+        
         if (!request) {
             res.status(404).json({ message: 'Request not found.' });
             return;
         }
 
-        await request.destroy();
-        res.json({ message: 'Request deleted successfully.' });
+        // Instead of deleting, update status to rejected
+        request.status = 'rejected';
+        request.notes = request.notes ? `${request.notes}\n\nRequest cancelled by registrar.` : 'Request cancelled by registrar.';
+        await request.save();
+
+        // Create notification for student about cancellation
+        await NotificationModel.create({
+            userId: request.studentId,
+            type: 'request_cancelled',
+            message: `Your ${request.documentType} request has been cancelled by the registrar. Please contact the registrar's office for more information.`,
+            requestId: request.id,
+            isRead: false
+        });
+
+        res.json({ 
+            message: 'Request cancelled successfully.',
+            request: request
+        });
     } catch (error) {
+        console.error('❌ Error cancelling request:', error);
         next(error);
     }
 };

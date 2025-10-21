@@ -1,6 +1,6 @@
 import express from 'express';
-import { getAllStudentAccounts, resetStudentPassword } from '../controllers/accountController';
-import { adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { getAllStudentAccounts, resetStudentPassword, getAdminProfile, changeAdminPassword, updateAdminProfile } from '../controllers/accountController';
+import { adminSessionAuthMiddleware, sessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
@@ -49,4 +49,10 @@ router.get('/test-auth', adminSessionAuthMiddleware, (req, res) => {
 router.get('/', adminSessionAuthMiddleware, getAllStudentAccounts);
 
 router.patch('/:id/reset-password', adminSessionAuthMiddleware, resetStudentPassword);
+
+// Admin/Accounting profile routes
+router.get('/profile', sessionAuthMiddleware, getAdminProfile);
+router.post('/change-password', sessionAuthMiddleware, changeAdminPassword);
+router.post('/update-profile', sessionAuthMiddleware, updateAdminProfile);
+
 export default router;

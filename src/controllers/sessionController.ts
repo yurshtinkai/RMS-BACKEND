@@ -90,6 +90,7 @@ export const loginAndCreateSession = async (req: Request, res: Response, next: N
                 id: user.id,
                 idNumber: user.idNumber,
                 firstName: user.firstName,
+                middleName: user.middleName,
                 lastName: user.lastName,
                 role: user.role
             },

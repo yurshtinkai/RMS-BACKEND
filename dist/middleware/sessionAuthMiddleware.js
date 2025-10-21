@@ -48,7 +48,6 @@ const sessionAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0, void
             firstName: user.firstName,
             lastName: user.lastName
         };
-        console.log('✅ Student session auth successful - User set:', req.user);
         next();
     }
     catch (error) {
@@ -62,9 +61,6 @@ const adminSessionAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0,
     try {
         // First authenticate the session
         const sessionToken = ((_a = req.cookies) === null || _a === void 0 ? void 0 : _a.sessionToken) || req.headers['x-session-token'];
-        console.log('🔐 Admin session auth - Headers:', req.headers);
-        console.log('🔐 Admin session auth - Cookies:', req.cookies);
-        console.log('🔐 Admin session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
             return;
@@ -90,7 +86,6 @@ const adminSessionAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0,
         }
         // Check if user is an admin or accounting
         if (user.role !== 'admin' && user.role !== 'accounting') {
-            console.log('🔐 User role is not admin or accounting:', user.role);
             res.status(403).json({ message: 'Access restricted to administrators only' });
             return;
         }
@@ -115,7 +110,6 @@ const accountingSessionAuthMiddleware = (req, res, next) => __awaiter(void 0, vo
     try {
         // First authenticate the session
         const sessionToken = ((_a = req.cookies) === null || _a === void 0 ? void 0 : _a.sessionToken) || req.headers['x-session-token'];
-        console.log('🔐 Accounting session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
             return;
@@ -165,7 +159,6 @@ const adminOrAccountingSessionAuthMiddleware = (req, res, next) => __awaiter(voi
     try {
         // First authenticate the session
         const sessionToken = ((_a = req.cookies) === null || _a === void 0 ? void 0 : _a.sessionToken) || req.headers['x-session-token'];
-        console.log('🔐 Admin/Accounting session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
             return;
@@ -215,7 +208,6 @@ const allRolesSessionAuthMiddleware = (req, res, next) => __awaiter(void 0, void
     try {
         // First authenticate the session
         const sessionToken = ((_a = req.cookies) === null || _a === void 0 ? void 0 : _a.sessionToken) || req.headers['x-session-token'];
-        console.log('🔐 All roles session auth - Session token:', sessionToken ? 'EXISTS' : 'MISSING');
         if (!sessionToken || sessionToken === 'null' || sessionToken === 'undefined') {
             res.status(401).json({ message: 'No session token provided' });
             return;
