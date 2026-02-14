@@ -1,13 +1,13 @@
 import express from 'express';
 import { getDashboardStats, getRecentActivity } from '../controllers/dashboardController';
-import { adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { dashboardAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
 // Dashboard statistics endpoint
-router.get('/stats', adminSessionAuthMiddleware, getDashboardStats);
+router.get('/stats', dashboardAuthMiddleware, getDashboardStats);
 
 // Recent activity endpoint
-router.get('/recent-activity', adminSessionAuthMiddleware, getRecentActivity);
+router.get('/recent-activity', dashboardAuthMiddleware, getRecentActivity);
 
 export default router;

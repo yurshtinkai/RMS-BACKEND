@@ -4,17 +4,17 @@ import {
     getAllActivityLogs, 
     getUserActivitySummary 
 } from '../controllers/activityLogController';
-import { adminOrAccountingSessionAuthMiddleware, adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { registrarOrAccountingSessionAuthMiddleware, registrarSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
-// Get activity logs for a specific user (admin/accounting can view any user)
-router.get('/user/:userId', adminOrAccountingSessionAuthMiddleware, getUserActivityLogs);
+// Get activity logs for a specific user (registrar/accounting can view any user)
+router.get('/user/:userId', registrarOrAccountingSessionAuthMiddleware, getUserActivityLogs);
 
-// Get activity summary for a user (admin/accounting only)
-router.get('/user/:userId/summary', adminOrAccountingSessionAuthMiddleware, getUserActivitySummary);
+// Get activity summary for a user (registrar/accounting only)
+router.get('/user/:userId/summary', registrarOrAccountingSessionAuthMiddleware, getUserActivitySummary);
 
-// Get all activity logs (admin only)
-router.get('/', adminSessionAuthMiddleware, getAllActivityLogs);
+// Get all activity logs (registrar only)
+router.get('/', registrarSessionAuthMiddleware, getAllActivityLogs);
 
 export default router;

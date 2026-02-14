@@ -5,8 +5,6 @@ import {
     sequelize,
     StudentRegistrationModel,
     StudentModel,
-    SubjectsModel,
-    SchedulesModel,
     StudentEnrollmentModel,
     CourseModel,
     NotificationModel,
@@ -17,7 +15,7 @@ import { updateScheduleEnrollmentCount } from './scheduleController';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' | 'admin';
     };
 }
 
@@ -297,7 +295,7 @@ export const completeStudentRegistration = async (req: Request, res: Response, n
         console.error('❌ Error completing student registration:', error);
         res.status(500).json({ 
             message: 'Failed to complete student registration',
-            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact administrator'
+            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact registrar'
         });
     }
 };
@@ -389,7 +387,7 @@ export const getAllStudents = async (req: ExpressRequest, res: Response, next: N
                 middleName: student.middleName,
                 gender: registration?.gender || 'N/A',
                 email: student.email,
-                profilePhoto: student.profilePhoto || null, // Return registrar-uploaded photo for admin view
+                profilePhoto: student.profilePhoto || null, // Return registrar-uploaded photo for registrar view
                 isRegistered: !!registration,
                 course: 'Bachelor of Science in Information Technology', // BSIT is the course
                 studentNumber: student.idNumber,
@@ -447,7 +445,7 @@ export const getStudentDetails = async (req: ExpressRequest, res: Response, next
         // Combine user and registration data
         const studentData = {
             ...student.toJSON(),
-            profilePhoto: student.profilePhoto || null, // Return registrar-uploaded photo for admin view
+            profilePhoto: student.profilePhoto || null, // Return registrar-uploaded photo for registrar view
             studentDetails: null, // StudentModel not available
             registration: studentRegistration ? {
                 yearLevel: studentRegistration.yearLevel,
@@ -478,7 +476,7 @@ export const getStudentDetails = async (req: ExpressRequest, res: Response, next
     }
 };
 
-// Get student registration data by user ID (admin only)
+// Get student registration data by user ID (registrar only)
 export const getStudentRegistrationData = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { userId } = req.params;
@@ -1302,20 +1300,20 @@ export const submitBalanceInquiry = async (req: ExpressRequest, res: Response, n
 
         console.log('🔍 Balance inquiry - Accounting users found:', accountingUsers.length);
 
-        // If no accounting users found, create notification for admin users as fallback
+        // If no accounting users found, create notification for registrar users as fallback
         let targetUsers = accountingUsers;
         if (targetUsers.length === 0) {
-            console.log('🔍 Balance inquiry - No accounting users found, using admin users as fallback');
+            console.log('🔍 Balance inquiry - No accounting users found, using registrar users as fallback');
             targetUsers = await UserModel.findAll({
-                where: { role: 'admin' }
+                where: { role: 'registrar' }
             });
         }
 
         if (targetUsers.length === 0) {
-            console.log('🔍 Balance inquiry - No admin users found either');
+            console.log('🔍 Balance inquiry - No registrar users found either');
             res.status(500).json({
                 success: false,
-                message: 'No accounting or admin users found to receive the inquiry'
+                message: 'No accounting or registrar users found to receive the inquiry'
             });
             return;
         }

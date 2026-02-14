@@ -5,20 +5,20 @@ import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { Transaction } from 'sequelize';
 
-// Configure upload directory for admin photos
-const ADMIN_UPLOAD_DIR = path.join(__dirname, '../../uploads/admin-photos');
+// Configure upload directory for registrar photos 
+const REGISTRAR_UPLOAD_DIR = path.join(__dirname, '../../uploads/registrar-photos');
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
 
 // Ensure upload directory exists
-if (!fs.existsSync(ADMIN_UPLOAD_DIR)) {
-    fs.mkdirSync(ADMIN_UPLOAD_DIR, { recursive: true });
-    console.log('📁 Created admin photos directory:', ADMIN_UPLOAD_DIR);
+if (!fs.existsSync(REGISTRAR_UPLOAD_DIR)) {
+    fs.mkdirSync(REGISTRAR_UPLOAD_DIR, { recursive: true });
+    console.log('📁 Created registrar photos directory:', REGISTRAR_UPLOAD_DIR);
 }
 
-export const uploadAdminProfilePhoto = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const uploadRegistrarProfilePhoto = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-        console.log('📸 Admin photo upload started');
+        console.log('📸 Registrar photo upload started');
         
         if (!req.file) {
             console.log('❌ No file uploaded');
@@ -28,10 +28,10 @@ export const uploadAdminProfilePhoto = async (req: Request, res: Response, next:
 
         // Get the authenticated user's ID from the request (set by middleware)
         const userId = req.user?.id;
-        console.log('📸 Admin User ID from middleware:', userId);
+        console.log('📸 Registrar User ID from middleware:', userId);
         
         if (!userId) {
-            console.log('❌ Admin user not authenticated');
+            console.log('❌ Registrar user not authenticated');
             res.status(401).json({ message: 'User not authenticated' });
             return;
         }
@@ -61,47 +61,47 @@ export const uploadAdminProfilePhoto = async (req: Request, res: Response, next:
         // Generate unique filename
         const fileExtension = path.extname(req.file.originalname);
         const fileName = `${uuidv4()}${fileExtension}`;
-        const newFilePath = path.join(ADMIN_UPLOAD_DIR, fileName);
+        const newFilePath = path.join(REGISTRAR_UPLOAD_DIR, fileName);
 
         // Rename file to unique name
         fs.renameSync(req.file.path, newFilePath);
 
         // Generate URL for the photo
-        const photoUrl = `/uploads/admin-photos/${fileName}`;
-        console.log('📸 Admin photo uploaded successfully:', {
+        const photoUrl = `/uploads/registrar-photos/${fileName}`;
+        console.log('📸 Registrar photo uploaded successfully:', {
             fileName,
             photoUrl,
             fullPath: newFilePath,
             userId,
-            uploadDir: ADMIN_UPLOAD_DIR,
+            uploadDir: REGISTRAR_UPLOAD_DIR,
             fileExists: fs.existsSync(newFilePath)
         });
 
         // Update user profile with photo URL
-        console.log('📸 Fetching admin user from database...');
+        console.log('📸 Fetching registrar user from database...');
         const user = await UserModel.findByPk(userId);
         if (!user) {
-            console.log('❌ Admin user not found in database');
+            console.log('❌ Registrar user not found in database');
             // Delete uploaded file
             fs.unlinkSync(newFilePath);
             res.status(404).json({ message: 'User not found' });
             return;
         }
 
-        console.log('📸 Admin user found:', { id: user.id, idNumber: user.idNumber, role: user.role });
+        console.log('📸 Registrar user found:', { id: user.id, idNumber: user.idNumber, role: user.role });
 
         // Delete old photo if exists
         if (user.profilePhoto) {
-            console.log('📸 Deleting old admin photo:', user.profilePhoto);
+            console.log('📸 Deleting old registrar photo:', user.profilePhoto);
             const oldPhotoPath = path.join(__dirname, '../..', user.profilePhoto);
             if (fs.existsSync(oldPhotoPath)) {
                 fs.unlinkSync(oldPhotoPath);
-                console.log('📸 Old admin photo deleted');
+                console.log('📸 Old registrar photo deleted');
             }
         }
 
-        // Update user profile with admin photo
-        console.log('📸 Updating admin user with new photo URL...');
+        // Update user profile with registrar photo
+        console.log('📸 Updating registrar user with new photo URL...');
         
         // Use transaction to prevent conflicts
         const transaction = await sequelize.transaction();
@@ -109,7 +109,7 @@ export const uploadAdminProfilePhoto = async (req: Request, res: Response, next:
             await user.update({ profilePhoto: photoUrl }, { transaction });
             await transaction.commit();
             
-            console.log('✅ Admin profile photo updated successfully');
+            console.log('✅ Registrar profile photo updated successfully');
             res.status(200).json({
                 message: 'Profile photo uploaded successfully',
                 photoUrl: photoUrl,
@@ -123,22 +123,22 @@ export const uploadAdminProfilePhoto = async (req: Request, res: Response, next:
             });
         } catch (error) {
             await transaction.rollback();
-            console.error('❌ Error updating admin profile photo:', error);
+            console.error('❌ Error updating registrar profile photo:', error);
             // Delete uploaded file
             fs.unlinkSync(newFilePath);
             res.status(500).json({ message: 'Failed to update profile photo' });
         }
     } catch (error) {
-        console.error('❌ Error in admin photo upload:', error);
+        console.error('❌ Error in registrar photo upload:', error);
         res.status(500).json({ message: 'Internal server error' });
     }
 };
 
-export const getAdminProfilePhoto = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const getRegistrarProfilePhoto = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const userId = req.user?.id;
-        console.log('📸 getAdminProfilePhoto - User ID:', userId);
-        console.log('📸 getAdminProfilePhoto - User role:', req.user?.role);
+        console.log('📸 getRegistrarProfilePhoto - User ID:', userId);
+        console.log('📸 getRegistrarProfilePhoto - User role:', req.user?.role);
         
         if (!userId) {
             console.log('❌ No user ID in request');
@@ -187,12 +187,12 @@ export const getAdminProfilePhoto = async (req: Request, res: Response, next: Ne
             }
         });
     } catch (error) {
-        console.error('❌ Error fetching admin profile photo:', error);
+        console.error('❌ Error fetching registrar profile photo:', error);
         res.status(500).json({ message: 'Internal server error' });
     }
 };
 
-export const deleteAdminProfilePhoto = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const deleteRegistrarProfilePhoto = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const userId = req.user?.id;
         
@@ -212,17 +212,16 @@ export const deleteAdminProfilePhoto = async (req: Request, res: Response, next:
             const photoPath = path.join(__dirname, '../..', user.profilePhoto);
             if (fs.existsSync(photoPath)) {
                 fs.unlinkSync(photoPath);
-                console.log('📸 Admin profile photo file deleted');
+                console.log('📸 Registrar profile photo file deleted');
             }
         }
-
         // Update database to remove photo URL
         await user.update({ profilePhoto: undefined });
         
-        console.log('✅ Admin profile photo deleted successfully');
+        console.log('✅ Registrar profile photo deleted successfully');
         res.status(200).json({ message: 'Profile photo deleted successfully' });
     } catch (error) {
-        console.error('❌ Error deleting admin profile photo:', error);
+        console.error('❌ Error deleting registrar profile photo:', error);
         res.status(500).json({ message: 'Internal server error' });
     }
 };

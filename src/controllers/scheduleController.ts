@@ -7,7 +7,7 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
     try {
         const { userId } = req.params;
         const { yearLevel, semester, schoolYear } = req.query;
-        
+
         console.log('📅 Fetching enrolled schedule for student:', { userId, yearLevel, semester, schoolYear });
 
         // Get student's enrolled subjects with their schedules (avoid duplicates)
@@ -60,7 +60,7 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
         // If no enrolled subjects found, get curriculum subjects for the student's year level and semester
         if (scheduleData.length === 0) {
             console.log('📚 No enrolled subjects found, fetching curriculum subjects');
-            
+
             // Get student's registration data to determine year level and semester
             const registrationQuery = `
                 SELECT sr.yearLevel, sr.semester 
@@ -69,12 +69,12 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
                 ORDER BY sr.createdAt DESC 
                 LIMIT 1
             `;
-            
+
             const registrationData = await sequelize.query(registrationQuery, {
                 replacements: [userId],
                 type: QueryTypes.SELECT
             }) as any[];
-            
+
             if (registrationData.length === 0) {
                 res.json({
                     yearLevel: yearLevel || 'Unknown',
@@ -87,9 +87,9 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
                 });
                 return;
             }
-            
+
             const { yearLevel: regYearLevel, semester: regSemester } = registrationData[0];
-            
+
             // Map frontend values to database values
             const yearLevelMapping: { [key: string]: string } = {
                 '1st': '1st Year', '2nd': '2nd Year', '3rd': '3rd Year', '4th': '4th Year'
@@ -97,12 +97,12 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
             const semesterMapping: { [key: string]: string } = {
                 '1st': 'First Semester', '2nd': 'Second Semester', 'sum': 'Summer', 'Summer': 'Summer'
             };
-            
+
             const dbYearLevel = yearLevelMapping[regYearLevel] || regYearLevel;
             const dbSemester = semesterMapping[regSemester] || regSemester;
-            
+
             console.log('📚 Student registration:', regYearLevel, regSemester, '->', dbYearLevel, dbSemester);
-            
+
             // Get curriculum subjects
             const curriculumQuery = `
                 SELECT DISTINCT
@@ -117,68 +117,68 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
                     AND (sem.name = ? OR sem.name IS NULL)
                 ORDER BY s.courseCode ASC, s.courseType ASC
             `;
-            
+
             const curriculumData = await sequelize.query(curriculumQuery, {
                 replacements: [dbYearLevel, dbSemester],
                 type: QueryTypes.SELECT
             }) as any[];
-            
+
             console.log('📚 Found curriculum subjects:', curriculumData.length);
-            
+
             // Group by courseCode to combine Lec/Lab as one subject
             const groupedSubjects = new Map<string, {
-                courseCode: string; courseDescription: string; totalUnits: number; 
+                courseCode: string; courseDescription: string; totalUnits: number;
                 courseTypes: string[]; prerequisites: string; schedules: any[];
                 subjectIds: number[];
             }>();
-            
+
             curriculumData.forEach((item: any) => {
                 const key = item.courseCode;
-                
+
                 if (!groupedSubjects.has(key)) {
                     groupedSubjects.set(key, {
-                        courseCode: item.courseCode, 
+                        courseCode: item.courseCode,
                         courseDescription: item.courseDescription.replace(/ - (Lec|Lab)$/, ''),
-                        totalUnits: 0, 
-                        courseTypes: [], 
-                        prerequisites: item.prerequisites, 
+                        totalUnits: 0,
+                        courseTypes: [],
+                        prerequisites: item.prerequisites,
                         schedules: [],
                         subjectIds: []
                     });
                 }
-                
+
                 const currentSubject = groupedSubjects.get(key)!;
-                
+
                 if (!currentSubject.subjectIds.includes(item.subjectId)) {
                     currentSubject.totalUnits += item.units;
                     currentSubject.subjectIds.push(item.subjectId);
                     currentSubject.courseTypes.push(item.courseType);
                 }
-                
+
                 if (item.scheduleId && item.scheduleActive) {
                     const newSchedule = {
-                        id: item.scheduleId, 
-                        day: item.day, 
+                        id: item.scheduleId,
+                        day: item.day,
                         startTime: item.startTime,
-                        endTime: item.endTime, 
+                        endTime: item.endTime,
                         room: item.room,
                         courseType: item.courseType
                     };
-                    
-                    const scheduleExists = currentSubject.schedules.some(s => 
+
+                    const scheduleExists = currentSubject.schedules.some(s =>
                         s.day === newSchedule.day &&
                         s.startTime === newSchedule.startTime &&
                         s.endTime === newSchedule.endTime &&
                         s.room === newSchedule.room &&
                         s.courseType === newSchedule.courseType
                     );
-                    
+
                     if (!scheduleExists) {
                         currentSubject.schedules.push(newSchedule);
                     }
                 }
             });
-            
+
             const subjectsWithSchedules = Array.from(groupedSubjects.values()).map(subject => ({
                 subjectId: subject.subjectIds[0], // Use first subject ID
                 courseCode: subject.courseCode,
@@ -191,9 +191,9 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
                 enrollmentStatus: 'Available', // Not enrolled
                 enrollmentDate: null
             }));
-            
+
             const totalUnits = subjectsWithSchedules.reduce((sum, subject) => sum + subject.units, 0);
-            
+
             res.json({
                 yearLevel: dbYearLevel,
                 semester: dbSemester,
@@ -222,7 +222,7 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
 
         scheduleData.forEach(row => {
             const courseCode = row.courseCode;
-            
+
             if (!subjectsMap.has(courseCode)) {
                 subjectsMap.set(courseCode, {
                     subjectId: row.subjectId,
@@ -239,16 +239,16 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
             }
 
             const subject = subjectsMap.get(courseCode)!;
-            
+
             // Add course type to the set
             subject.courseTypes.add(row.courseType);
-            
+
             // Add units only once per unique subject record (not per schedule)
             if (!subject.countedSubjectIds.has(row.subjectId)) {
                 subject.units += row.units;
                 subject.countedSubjectIds.add(row.subjectId);
             }
-            
+
             // Add schedule if not already added
             if (!subject.schedules.some(s => s.scheduleId === row.scheduleId)) {
                 subject.schedules.push({
@@ -278,7 +278,7 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
 
         res.json({
             yearLevel: yearLevel || 'Current',
-            semester: semester || 'Current', 
+            semester: semester || 'Current',
             schoolYear: schoolYear || '2025-2026',
             totalUnits,
             totalSubjects,
@@ -288,19 +288,19 @@ export const getStudentSchedule = async (req: Request, res: Response, next: Next
 
     } catch (error) {
         console.error('❌ Error fetching student schedule:', error);
-        res.status(500).json({ 
+        res.status(500).json({
             message: 'Internal server error occurred while fetching schedule',
             error: (error as Error).message
         });
     }
 };
 
-// Get all available schedules for admin view
+// Get all available schedules for registrar view
 export const getAllSchedules = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { yearLevel, semester, schoolYear } = req.query;
-        
-        console.log('📅 Admin fetching all schedules for:', { yearLevel, semester, schoolYear });
+
+        console.log('📅 Registrar fetching all schedules for:', { yearLevel, semester, schoolYear });
 
         const query = `
             SELECT 
@@ -367,10 +367,10 @@ export const getAllSchedules = async (req: Request, res: Response, next: NextFun
                 schedules: any[];
             }>;
         }>();
-        
+
         scheduleData.forEach((item: any) => {
             const groupKey = `${item.yearLevel}-${item.semesterName}`;
-            
+
             if (!groupedSchedules.has(groupKey)) {
                 groupedSchedules.set(groupKey, {
                     yearLevel: item.yearLevel,
@@ -378,10 +378,10 @@ export const getAllSchedules = async (req: Request, res: Response, next: NextFun
                     subjects: new Map()
                 });
             }
-            
+
             const group = groupedSchedules.get(groupKey)!;
             const subjectKey = item.subjectId; // Use unique subjectId
-            
+
             if (!group.subjects.has(subjectKey)) {
                 group.subjects.set(subjectKey, {
                     subjectId: item.subjectId,
@@ -392,11 +392,11 @@ export const getAllSchedules = async (req: Request, res: Response, next: NextFun
                     schedules: []
                 });
             }
-            
+
             if (item.scheduleId) {
                 const currentSubject = group.subjects.get(subjectKey)!;
                 // Add robust check to prevent adding logically identical schedules
-                 const scheduleExists = currentSubject.schedules.some(s => 
+                const scheduleExists = currentSubject.schedules.some(s =>
                     s.id === item.scheduleId
                 );
 
@@ -430,12 +430,61 @@ export const getAllSchedules = async (req: Request, res: Response, next: NextFun
 
     } catch (error) {
         console.error('❌ Error fetching all schedules:', error);
-        res.status(500).json({ 
+        res.status(500).json({
             message: 'Internal server error occurred while fetching schedules',
             error: (error as Error).message
         });
     }
-}; 
+};
+
+// Get schedules for management view (flat list)
+export const getManageSchedules = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { schoolYearId, semesterId } = req.query;
+
+        console.log('📅 Fetching management schedules for:', { schoolYearId, semesterId });
+
+        const query = `
+            SELECT 
+                s.id,
+                s.subjectId,
+                s.schoolYearId,
+                s.semesterId,
+                s.dayOfWeek,
+                s.startTime,
+                s.endTime,
+                s.room,
+                s.maxStudents,
+                s.currentEnrolled,
+                s.isActive,
+                sub.courseCode,
+                sub.courseDescription
+            FROM schedules s
+            JOIN subjects sub ON s.subjectId = sub.id
+            WHERE s.isActive = TRUE
+            ${schoolYearId ? 'AND s.schoolYearId = ?' : ''}
+            ${semesterId ? 'AND s.semesterId = ?' : ''}
+            ORDER BY sub.courseCode, s.dayOfWeek, s.startTime
+        `;
+
+        const replacements = [];
+        if (schoolYearId) replacements.push(schoolYearId);
+        if (semesterId) replacements.push(semesterId);
+
+        const schedules = await sequelize.query(query, {
+            replacements,
+            type: QueryTypes.SELECT
+        });
+
+        res.json(schedules);
+    } catch (error) {
+        console.error('❌ Error fetching management schedules:', error);
+        res.status(500).json({
+            message: 'Internal server error occurred while fetching schedules',
+            error: (error as Error).message
+        });
+    }
+};
 
 // Get enrolled students for a specific schedule, grouped by year level
 export const getScheduleEnrolledStudents = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -482,7 +531,7 @@ export const getScheduleEnrolledStudents = async (req: Request, res: Response, n
             }) as any[];
 
             console.log('👥 Found enrolled students for schedule ID', scheduleId, ':', enrolledStudents.length);
-            
+
             // Log the actual students found for debugging
             if (enrolledStudents.length > 0) {
                 console.log('👥 Sample student data:', enrolledStudents[0]);
@@ -495,7 +544,7 @@ export const getScheduleEnrolledStudents = async (req: Request, res: Response, n
         // If no students found, show debug information
         if (enrolledStudents.length === 0) {
             console.log('👥 No students found for schedule ID', scheduleId, ', showing debug info');
-            
+
             try {
                 // Get all enrollments for this specific schedule ID
                 const allEnrollmentsQuery = `
@@ -540,7 +589,7 @@ export const getScheduleEnrolledStudents = async (req: Request, res: Response, n
                         note: 'This schedule ID exists but has no enrolled students'
                     }
                 }];
-                
+
                 console.log('👥 Sending debug response');
                 res.json(response);
                 return;
@@ -555,10 +604,10 @@ export const getScheduleEnrolledStudents = async (req: Request, res: Response, n
             count: number;
             students: any[];
         }>();
-        
+
         enrolledStudents.forEach((student: any) => {
             const yearLevel = student.currentYearLevel || 'Unknown';
-            
+
             if (!studentsByYearLevel.has(yearLevel)) {
                 studentsByYearLevel.set(yearLevel, {
                     yearLevel: yearLevel,
@@ -566,7 +615,7 @@ export const getScheduleEnrolledStudents = async (req: Request, res: Response, n
                     students: []
                 });
             }
-            
+
             const yearGroup = studentsByYearLevel.get(yearLevel)!;
             yearGroup.count++;
             yearGroup.students.push({
@@ -615,12 +664,12 @@ export const getScheduleEnrolledStudents = async (req: Request, res: Response, n
                 JOIN school_years sy ON s.schoolYearId = sy.id
                 WHERE s.id = ?
             `;
-            
+
             const scheduleResult = await sequelize.query(scheduleDetailsQuery, {
                 replacements: [scheduleId],
                 type: QueryTypes.SELECT
             }) as any[];
-            
+
             if (scheduleResult.length > 0) {
                 scheduleDetails = scheduleResult[0];
                 console.log('📅 Schedule details found:', scheduleDetails);
@@ -644,19 +693,19 @@ export const getScheduleEnrolledStudents = async (req: Request, res: Response, n
 
     } catch (error) {
         console.error('❌ Error fetching enrolled students:', error);
-        res.status(500).json({ 
+        res.status(500).json({
             message: 'Internal server error occurred while fetching enrolled students',
-            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact administrator',
+            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact registrar',
             details: 'This might be due to missing database tables or incorrect table structure'
         });
     }
-}; 
+};
 
 // Function to update enrollment counts in schedules table
 export const updateEnrollmentCounts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         console.log('🔄 Updating enrollment counts in schedules table...');
-        
+
         // Update all schedules with actual enrollment counts
         const updateQuery = `
             UPDATE schedules s
@@ -667,23 +716,23 @@ export const updateEnrollmentCounts = async (req: Request, res: Response, next: 
                 AND se.enrollmentStatus = 'Enrolled'
             )
         `;
-        
+
         const result = await sequelize.query(updateQuery, {
             type: QueryTypes.UPDATE
         });
-        
+
         console.log('✅ Enrollment counts updated successfully');
-        
+
         res.json({
             message: 'Enrollment counts updated successfully',
             updatedSchedules: 'All schedules updated'
         });
-        
+
     } catch (error) {
         console.error('❌ Error updating enrollment counts:', error);
-        res.status(500).json({ 
+        res.status(500).json({
             message: 'Error updating enrollment counts',
-            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact administrator'
+            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact registrar'
         });
     }
 };
@@ -701,12 +750,12 @@ export const updateScheduleEnrollmentCount = async (scheduleId: number): Promise
             )
             WHERE id = ?
         `;
-        
+
         await sequelize.query(updateQuery, {
             replacements: [scheduleId, scheduleId],
             type: QueryTypes.UPDATE
         });
-        
+
         console.log(`✅ Updated enrollment count for schedule ${scheduleId}`);
     } catch (error) {
         console.error(`❌ Error updating enrollment count for schedule ${scheduleId}:`, error);
@@ -717,12 +766,12 @@ export const updateScheduleEnrollmentCount = async (scheduleId: number): Promise
 export const getEnrollmentStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         console.log('📊 Getting enrollment statistics...');
-        
+
         // Get total enrollments
         const totalEnrollments = await sequelize.query(`
             SELECT COUNT(*) as count FROM student_enrollments WHERE enrollmentStatus = 'Enrolled'
         `, { type: QueryTypes.SELECT }) as any[];
-        
+
         // Get enrollments by schedule
         const enrollmentsBySchedule = await sequelize.query(`
             SELECT 
@@ -738,7 +787,7 @@ export const getEnrollmentStats = async (req: Request, res: Response, next: Next
             GROUP BY s.id, sub.courseCode, sub.courseDescription, sub.courseType, s.currentEnrolled
             ORDER BY sub.courseCode, sub.courseType
         `, { type: QueryTypes.SELECT });
-        
+
         // Get students with enrollments
         const studentsWithEnrollments = await sequelize.query(`
             SELECT 
@@ -753,19 +802,19 @@ export const getEnrollmentStats = async (req: Request, res: Response, next: Next
             GROUP BY u.id, u.idNumber, u.firstName, u.lastName
             ORDER BY u.lastName, u.firstName
         `, { type: QueryTypes.SELECT });
-        
+
         res.json({
             totalEnrollments: totalEnrollments[0].count,
             enrollmentsBySchedule,
             studentsWithEnrollments,
             message: 'Enrollment statistics retrieved successfully'
         });
-        
+
     } catch (error) {
         console.error('❌ Error getting enrollment statistics:', error);
-        res.status(500).json({ 
+        res.status(500).json({
             message: 'Error getting enrollment statistics',
-            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact administrator'
+            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact registrar'
         });
     }
 };
@@ -774,7 +823,7 @@ export const getEnrollmentStats = async (req: Request, res: Response, next: Next
 export const checkDatabaseStructure = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         console.log('🔍 Checking database structure...');
-        
+
         // Get all tables in the database
         const tablesQuery = `
             SELECT table_name 
@@ -782,17 +831,17 @@ export const checkDatabaseStructure = async (req: Request, res: Response, next: 
             WHERE table_schema = DATABASE()
             ORDER BY table_name
         `;
-        
+
         const tables = await sequelize.query(tablesQuery, {
             type: QueryTypes.SELECT
         }) as any[];
-        
+
         console.log('🔍 Available tables:', tables.map(t => t.table_name));
-        
+
         // Check specific tables we need
         const requiredTables = ['users', 'students', 'student_enrollments', 'subjects', 'schedules'];
         const tableStatus: { [key: string]: any } = {};
-        
+
         for (const tableName of requiredTables) {
             try {
                 const countQuery = `SELECT COUNT(*) as count FROM ${tableName}`;
@@ -810,18 +859,117 @@ export const checkDatabaseStructure = async (req: Request, res: Response, next: 
                 };
             }
         }
-        
+
         res.json({
             message: 'Database structure check completed',
             availableTables: tables.map(t => t.table_name),
             requiredTables: tableStatus
         });
-        
+
     } catch (error) {
         console.error('❌ Error checking database structure:', error);
-        res.status(500).json({ 
+        res.status(500).json({
             message: 'Error checking database structure',
-            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact administrator'
+            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact registrar'
         });
+    }
+};
+
+// --- New Management Functions ---
+
+// Create a new schedule
+export const createSchedule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { subjectId, schoolYearId, semesterId, dayOfWeek, startTime, endTime, room, maxStudents } = req.body;
+
+        if (!subjectId || !schoolYearId || !semesterId || !dayOfWeek || !startTime || !endTime || !room) {
+            res.status(400).json({ message: 'All fields are required' });
+            return;
+        }
+
+        // Basic conflict check
+        const roomConflict = await sequelize.query(`
+            SELECT * FROM schedules 
+            WHERE room = ? 
+            AND dayOfWeek = ? 
+            AND schoolYearId = ? 
+            AND semesterId = ?
+            AND isActive = true
+            AND (
+                (startTime <= ? AND endTime > ?) OR 
+                (startTime < ? AND endTime >= ?) OR
+                (startTime >= ? AND endTime <= ?)
+            )
+        `, {
+            replacements: [room, dayOfWeek, schoolYearId, semesterId, startTime, startTime, endTime, endTime, startTime, endTime],
+            type: QueryTypes.SELECT
+        });
+
+        if (roomConflict.length > 0) {
+            res.status(400).json({ message: 'Room is already booked for this time slot' });
+            return;
+        }
+
+        // Import model dynamically to avoid circular dependency issues if any
+        const { SchedulesModel } = require('../database');
+
+        const schedule = await SchedulesModel.create({
+            subjectId,
+            schoolYearId,
+            semesterId,
+            dayOfWeek,
+            startTime,
+            endTime,
+            room,
+            maxStudents: maxStudents || 40,
+            currentEnrolled: 0,
+            isActive: true
+        });
+
+        res.status(201).json(schedule);
+    } catch (error) {
+        console.error('❌ Error creating schedule:', error);
+        res.status(500).json({ message: 'Error creating schedule', error: (error as Error).message });
+    }
+};
+
+// Update properly
+export const updateSchedule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id } = req.params;
+        const updateData = req.body;
+        const { SchedulesModel } = require('../database');
+
+        const schedule = await SchedulesModel.findByPk(id);
+        if (!schedule) {
+            res.status(404).json({ message: 'Schedule not found' });
+            return;
+        }
+
+        await schedule.update(updateData);
+        res.json(schedule);
+    } catch (error) {
+        console.error('❌ Error updating schedule:', error);
+        res.status(500).json({ message: 'Error updating schedule', error: (error as Error).message });
+    }
+};
+
+// Delete schedule
+export const deleteSchedule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id } = req.params;
+        const { SchedulesModel } = require('../database');
+
+        const schedule = await SchedulesModel.findByPk(id);
+        if (!schedule) {
+            res.status(404).json({ message: 'Schedule not found' });
+            return;
+        }
+
+        await schedule.update({ isActive: false });
+        res.json({ message: 'Schedule deleted successfully' });
+    } catch (error) {
+        console.error('❌ Error deleting schedule:', error);
+        res.status(500).json({ message: 'Error deleting schedule', error: (error as Error).message });
     }
 }; 

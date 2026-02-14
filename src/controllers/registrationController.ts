@@ -5,7 +5,7 @@ import bcrypt from 'bcrypt';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' | 'admin';
     };
 }
 
@@ -18,7 +18,6 @@ export const createStudentRegistration = async (req: ExpressRequest, res: Respon
             lastName,
             middleName,
             email,
-            courseId
         } = req.body;
 
         // Check if user already exists

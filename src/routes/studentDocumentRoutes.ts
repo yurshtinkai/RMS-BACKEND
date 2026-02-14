@@ -1,7 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { uploadDocument, getRequirementsStatus, verifyRequirement } from '../controllers/requirementsController';
-import { adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { registrarSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 import path from 'path';
 import fs from 'fs';
 
@@ -43,7 +43,7 @@ const upload = multer({
 });
 
 // Apply authentication middleware to all routes
-router.use(adminSessionAuthMiddleware);
+router.use(registrarSessionAuthMiddleware);
 
 // Upload a document for a specific student
 router.post('/:idNo/upload-document', upload.single('document'), uploadDocument);

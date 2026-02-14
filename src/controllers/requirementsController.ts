@@ -435,7 +435,7 @@ export const verifyRequirement = asyncHandler(async (req: Request, res: Response
     // Update the requirement status
     await requirement.update({
       status: status,
-      verifiedBy: (req as any).user?.id, // Admin user ID from session
+      verifiedBy: (req as any).user?.id, // Registrar user ID from session
       verifiedAt: new Date(),
       notes: notes || null
     });
@@ -456,7 +456,7 @@ export const verifyRequirement = asyncHandler(async (req: Request, res: Response
   }
 });
 
-// Admin: Get all submitted requirement documents
+// Registrar: Get all submitted requirement documents
 export const getAllDocuments = asyncHandler(async (req: Request, res: Response) => {
   console.log('🔍 Requirements controller - getAllDocuments called');
   try {
@@ -470,7 +470,7 @@ export const getAllDocuments = asyncHandler(async (req: Request, res: Response) 
   }
 });
 
-// Admin: Get a single document by ID
+// Registrar: Get a single document by ID
 export const getDocumentById = asyncHandler(async (req: Request, res: Response) => {
   console.log('🔍 Requirements controller - getDocumentById called');
   const { documentId } = req.params;

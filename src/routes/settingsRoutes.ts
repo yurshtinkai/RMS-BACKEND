@@ -1,21 +1,21 @@
 import express from 'express';
-import { 
-    getSettings, 
-    updateSetting, 
-    deleteSetting 
+import {
+    getSettings,
+    updateSetting,
+    deleteSetting
 } from '../controllers/settingsController';
-import { adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { dashboardAuthMiddleware, registrarSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
 // Get settings (public for login form, but can be filtered)
 router.get('/', getSettings);
 
-// Update/create setting (admin only)
-router.post('/', adminSessionAuthMiddleware, updateSetting);
-router.put('/', adminSessionAuthMiddleware, updateSetting);
+// Update/create setting (registrar only)
+router.post('/', dashboardAuthMiddleware, updateSetting);
+router.put('/', dashboardAuthMiddleware, updateSetting);
 
-// Delete setting (admin only)
-router.delete('/:key', adminSessionAuthMiddleware, deleteSetting);
+// Delete setting (registrar only)
+router.delete('/:key', dashboardAuthMiddleware, deleteSetting);
 
 export default router;

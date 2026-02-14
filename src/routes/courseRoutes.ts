@@ -7,18 +7,19 @@ import {
     updateCourse,
     deleteCourse
 } from '../controllers/courseController';
-import { authMiddleware, adminMiddleware } from '../middleware/authMiddleware';
+import { dashboardAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
-// Public routes (no admin required for viewing courses)
+// Public routes (no registrar required for viewing courses)
+// Public routes (no registrar required for viewing courses)
 router.get('/', getAllCourses);
-router.get('/department/:departmentId', authMiddleware, getCoursesByDepartment);
-router.get('/:id', authMiddleware, getCourseById);
+router.get('/department/:departmentId', getAllCourses); // Public now
+router.get('/:id', getCourseById);
 
-// Admin routes
-router.post('/', authMiddleware, adminMiddleware, createCourse);
-router.put('/:id', authMiddleware, adminMiddleware, updateCourse);
-router.delete('/:id', authMiddleware, adminMiddleware, deleteCourse);
+// Protected routes (Admin/Registrar)
+router.post('/', dashboardAuthMiddleware, createCourse);
+router.put('/:id', dashboardAuthMiddleware, updateCourse);
+router.delete('/:id', dashboardAuthMiddleware, deleteCourse);
 
 export default router; 

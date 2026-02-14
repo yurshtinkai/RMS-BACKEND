@@ -6,12 +6,12 @@ import { Op } from 'sequelize';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' |'admin';
     };
 }
 
 /**
- * @description Get a specific student's balance by their user ID. For admin/accounting use.
+ * @description Get a specific student's balance by their user ID. For registrar/accounting use.
  */
 export const getStudentBalanceById = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -51,7 +51,7 @@ export const getMyBalance = async (req: ExpressRequest, res: Response, next: Nex
 
 
 /**
- * @description Update a student's tuition balance. For admin/accounting use.
+ * @description Update a student's tuition balance. For registrar/accounting use.
  */
 export const updateStudentBalance = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {

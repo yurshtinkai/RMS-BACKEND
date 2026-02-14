@@ -1,32 +1,33 @@
 import express from 'express';
-import { 
-    getAllSubjects, 
-    getSubjectById, 
-    createSubject, 
-    updateSubject, 
+import {
+    getAllSubjects,
+    getSubjectById,
+    createSubject,
+    updateSubject,
     deleteSubject,
     getSubjectsByCourse
 } from '../controllers/subjectController';
-import { authMiddleware, adminMiddleware } from '../middleware/authMiddleware';
+import { dashboardAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
 // Get all subjects
-router.get('/', authMiddleware, getAllSubjects);
+// Get all subjects
+router.get('/', getAllSubjects);
 
 // Get subjects by course
-router.get('/course/:course', authMiddleware, getSubjectsByCourse);
+router.get('/course/:course', getAllSubjects); // Public now
 
 // Get specific subject
-router.get('/:id', authMiddleware, getSubjectById);
+router.get('/:id', getSubjectById);
 
-// Create new subject (admin only)
-router.post('/', authMiddleware, adminMiddleware, createSubject);
+// Create new subject (Admin/Registrar)
+router.post('/', dashboardAuthMiddleware, createSubject);
 
-// Update subject (admin only)
-router.put('/:id', authMiddleware, adminMiddleware, updateSubject);
+// Update subject (Admin/Registrar)
+router.put('/:id', dashboardAuthMiddleware, updateSubject);
 
-// Delete subject (admin only)
-router.delete('/:id', authMiddleware, adminMiddleware, deleteSubject);
+// Delete subject (Admin/Registrar)
+router.delete('/:id', dashboardAuthMiddleware, deleteSubject);
 
 export default router; 

@@ -5,7 +5,7 @@ interface UserAttributes {
     id: number;
     idNumber: string;
     password: string;
-    role: 'student' | 'admin' | 'accounting';
+    role: 'student' | 'registrar' | 'accounting' | 'admin';
     firstName: string;
     lastName: string;
     middleName?: string;
@@ -15,21 +15,20 @@ interface UserAttributes {
     studentSelfProfilePhoto?: string; // URL to student self-uploaded photo
 }
 
-interface UserCreationAttributes extends Optional<UserAttributes, 'id'> {}
+interface UserCreationAttributes extends Optional<UserAttributes, 'id'> { }
 
 export class User extends Model<UserAttributes, UserCreationAttributes> implements UserAttributes {
     public id!: number;
     public idNumber!: string;
     public password!: string;
-    public role!: 'student' | 'admin' | 'accounting';
+    public role!: 'student' | 'registrar' | 'accounting' | 'admin';
     public firstName!: string;
     public lastName!: string;
     public middleName?: string;
     public email?: string;
     public isActive!: boolean;
-    public profilePhoto?: string; // Add registrar-uploaded profile photo property
+    public profilePhoto?: string;
     public studentSelfProfilePhoto?: string; // Add student self-uploaded profile photo property
-    // timestamps!
     public readonly createdAt!: Date;
     public readonly updatedAt!: Date;
 
@@ -37,10 +36,10 @@ export class User extends Model<UserAttributes, UserCreationAttributes> implemen
         console.log('🔐 comparePassword called for user:', this.idNumber);
         console.log('🔐 Candidate password:', candidatePassword);
         console.log('🔐 Stored hash:', this.password);
-        
+
         const result = await bcrypt.compare(candidatePassword, this.password);
         console.log('🔐 bcrypt.compare result:', result);
-        
+
         return result;
     }
 }
@@ -55,15 +54,13 @@ export const initUser = (sequelize: Sequelize) => {
         idNumber: {
             type: DataTypes.STRING(20),
             allowNull: false,
-            // Removed unique constraint to avoid "Too many keys" error
-            // Uniqueness will be handled at application level
         },
         password: {
             type: DataTypes.STRING(255),
             allowNull: false,
         },
         role: {
-            type: DataTypes.ENUM('student', 'admin', 'accounting'),
+            type: DataTypes.ENUM('student', 'registrar', 'accounting', 'admin'),
             allowNull: false,
             defaultValue: 'student',
         },

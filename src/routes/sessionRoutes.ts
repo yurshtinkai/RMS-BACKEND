@@ -7,7 +7,7 @@ import {
     getLoginHistory,
     getStudentLoginHistory
 } from '../controllers/sessionController';
-import { sessionAuthMiddleware, adminSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { sessionAuthMiddleware, registrarSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
@@ -26,7 +26,7 @@ router.post('/refresh', refreshSession);
 // Get login/logout history
 router.get('/history', sessionAuthMiddleware, getLoginHistory);
 
-// Get student login history (admin only)
-router.get('/student/:studentId/history', adminSessionAuthMiddleware, getStudentLoginHistory);
+// Get student login history (registrar only)
+router.get('/student/:studentId/history', registrarSessionAuthMiddleware, getStudentLoginHistory);
 
 export default router;

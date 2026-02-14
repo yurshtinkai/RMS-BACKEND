@@ -176,7 +176,7 @@ export const getStudentEnrollmentStatus = async (req: ExpressRequest, res: Respo
         console.error('Error in getStudentEnrollmentStatus:', error);
         res.status(500).json({ 
             message: 'Internal server error occurred while fetching enrollment status',
-            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact administrator'
+            error: process.env.NODE_ENV === 'development' ? (error as Error).message : 'Contact registrar'
         });
     }
 };

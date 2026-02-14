@@ -1,10 +1,10 @@
 import express from 'express';
 import { createStudentRegistration } from '../controllers/registrationController';
-import { authMiddleware, adminMiddleware } from '../middleware/authMiddleware';
+import { authMiddleware, registrarMiddleware } from '../middleware/authMiddleware';
 
 const router = express.Router();
 
-// Route for admin to create a new student account
-router.post('/create', authMiddleware, adminMiddleware, createStudentRegistration);
+// Route for registrar to create a new student account
+router.post('/create', authMiddleware, registrarMiddleware, createStudentRegistration);
 
 export default router;

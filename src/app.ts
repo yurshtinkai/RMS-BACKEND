@@ -25,7 +25,7 @@ import bsitCurriculumRoutes from './routes/bsitCurriculumRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import photoRoutes from './routes/photoRoutes';
 import studentPhotoRoutes from './routes/studentPhotoRoutes';
-import adminPhotoRoutes from './routes/adminPhotoRoutes';
+import registrarPhotoRoutes from './routes/registrarPhotoRoutes';
 import requirementsRoutes from './routes/requirementsRoutes';
 
 import studentDocumentRoutes from './routes/studentDocumentRoutes';
@@ -35,6 +35,8 @@ import settingsRoutes from './routes/settingsRoutes';
 import activityLogRoutes from './routes/activityLogRoutes';
 import semesterRoutes from './routes/semesterRoutes';
 import curriculumRoutes from './routes/curriculumRoutes';
+import departmentRoutes from './routes/departmentRoutes';
+import schoolYearRoutes from './routes/schoolYearRoutes';
 
 
 dotenv.config();
@@ -109,7 +111,7 @@ app.use('/api/register', registrationRoutes);
 // Student enrollment routes (for student dashboard) - register BEFORE studentRoutes to avoid conflicts
 app.use('/api/students', enrollmentRoutes);
 
-// Student management routes (for admin functions like viewing student details)
+// Student management routes (for registrar functions like viewing student details)
 app.use('/api/students', studentRoutes);
 
 // Add new routes for enrollment and subject management
@@ -118,13 +120,15 @@ app.use('/api/subjects', subjectRoutes);
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/bsit-curriculum', bsitCurriculumRoutes);
-app.use('/api/admin/dashboard', dashboardRoutes);
+app.use('/api/registrar/dashboard', dashboardRoutes);
 app.use('/api/photos', photoRoutes);
 app.use('/api/student-photos', studentPhotoRoutes);
-app.use('/api/admin-photos', adminPhotoRoutes);
+app.use('/api/registrar-photos', registrarPhotoRoutes);
 app.use('/api/requirements', requirementsRoutes);
 app.use('/api/semesters', semesterRoutes);
 app.use('/api/curriculum', curriculumRoutes);
+app.use('/api/departments', departmentRoutes);
+app.use('/api/school-years', schoolYearRoutes);
 app.use('/api/students', studentDocumentRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/accounting', accountingRoutes);
@@ -134,23 +138,23 @@ app.use('/api/activity-logs', activityLogRoutes);
 // --- Error Handling Middleware ---
 const errorHandlerMiddleware = (err: any, req: Request, res: Response, next: NextFunction): void => {
     logger.error("An error occurred:", err.message);
-    
+
     // Handle multer errors specifically
     if ((err as any).code === 'LIMIT_FILE_SIZE') {
         res.status(400).json({ message: 'File too large. Maximum size is 5MB.' });
         return;
     }
-    
+
     if ((err as any).code === 'LIMIT_UNEXPECTED_FILE') {
         res.status(400).json({ message: 'Unexpected field name in file upload.' });
         return;
     }
-    
+
     if (err && err.message && err.message.includes('File upload only supports')) {
         res.status(400).json({ message: err.message });
         return;
     }
-    
+
     if (res.headersSent) {
         return next(err);
     }
@@ -167,13 +171,13 @@ const startServer = async () => {
         logger.info('🚀 Server starting up...');
 
         // Automatically seed BSIT curriculum and schedules
-        try {
-            logger.info('🌱 Starting automatic data seeding...');
-            await seedInitialData();
-            logger.info('✅ Automatic seeding completed successfully!');
-        } catch (seedError) {
-            logger.warn('⚠️  Warning: Automatic seeding failed, but server will continue:', seedError);
-        }
+        // try {
+        //     logger.info('🌱 Starting automatic data seeding...');
+        //     await seedInitialData();
+        //     logger.info('✅ Automatic seeding completed successfully!');
+        // } catch (seedError) {
+        //     logger.warn('⚠️  Warning: Automatic seeding failed, but server will continue:', seedError);
+        // }
 
         // Start the server
         app.listen(PORT, () => {

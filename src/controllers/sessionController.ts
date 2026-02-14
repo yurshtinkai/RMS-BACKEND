@@ -10,7 +10,7 @@ import crypto from 'crypto';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' | 'admin';
     };
 }
 
@@ -264,11 +264,11 @@ export const getLoginHistory = async (req: ExpressRequest, res: Response, next: 
     }
 };
 
-// Get login/logout history for a specific student (admin only)
+// Get login/logout history for a specific student registrar only)
 export const getStudentLoginHistory = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-        if (!req.user || req.user.role !== 'admin') {
-            res.status(403).json({ message: 'Access restricted to administrators only' });
+        if (!req.user || req.user.role !== 'registrar') {
+            res.status(403).json({ message: 'Access restricted to registrar only' });
             return;
         }
 

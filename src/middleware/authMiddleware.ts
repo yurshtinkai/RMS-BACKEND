@@ -7,8 +7,6 @@ if (!JWT_SECRET) {
     throw new Error('JWT_SECRET environment variable is required');
 }
 
-
-
 export const authMiddleware = (req: Request, res: Response, next: NextFunction): void => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -17,7 +15,7 @@ export const authMiddleware = (req: Request, res: Response, next: NextFunction):
     }
     const token = authHeader.split(' ')[1];
     try {
-        const decoded = jwt.verify(token, JWT_SECRET) as { id: number; role: 'student' | 'admin' | 'accounting' };
+        const decoded = jwt.verify(token, JWT_SECRET) as { id: number; role: 'student' | 'registrar' | 'accounting' | 'admin'  };
         req.user = decoded;
         next();
     } catch (error) {
@@ -25,9 +23,9 @@ export const authMiddleware = (req: Request, res: Response, next: NextFunction):
     }
 };
 
-export const adminMiddleware = (req: Request, res: Response, next: NextFunction): void => {
-    if (req.user?.role !== 'admin') {
-        res.status(403).json({ message: 'Forbidden: Access is restricted to administrators' });
+export const registrarMiddleware = (req: Request, res: Response, next: NextFunction): void => {
+    if (req.user?.role !== 'registrar') {
+        res.status(403).json({ message: 'Forbidden: Access is restricted to registrar' });
         return;
     }
     next();

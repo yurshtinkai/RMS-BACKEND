@@ -4,7 +4,7 @@ import { ActivityLogModel, UserModel } from '../database';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' |'admin';
         idNumber?: string;
         firstName?: string;
         lastName?: string;
@@ -85,7 +85,7 @@ export const getUserActivityLogs = async (req: ExpressRequest, res: Response, ne
 };
 
 /**
- * Get all activity logs (admin only)
+ * Get all activity logs (registrar only)
  */
 export const getAllActivityLogs = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {

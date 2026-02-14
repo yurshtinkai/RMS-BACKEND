@@ -4,7 +4,7 @@ import { SettingsModel } from '../database';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' | 'admin';
         idNumber?: string;
         firstName?: string;
         lastName?: string;

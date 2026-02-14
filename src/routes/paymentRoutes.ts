@@ -7,7 +7,7 @@ import {
     getPendingPayments,
     getCompletedPayments 
 } from '../controllers/paymentController';
-import { adminSessionAuthMiddleware, accountingSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { registrarSessionAuthMiddleware, accountingSessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 

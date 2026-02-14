@@ -4,7 +4,7 @@ import { PaymentModel, RequestModel, UserModel, NotificationModel } from '../dat
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' | 'admin';
         idNumber?: string;
         firstName?: string;
         lastName?: string;
@@ -144,7 +144,7 @@ export const processPayment = async (req: ExpressRequest, res: Response, next: N
 
         // Create notification for registrar
         await NotificationModel.create({
-            userId: 1, // Assuming admin/registrar user ID is 1
+            userId: 1, // Assuming registrar user ID is 1
             type: 'payment_approved',
             message: `Payment received for ${student.firstName} ${student.lastName}'s ${request.documentType} request. Amount: ₱${amount}`,
             requestId: requestId,

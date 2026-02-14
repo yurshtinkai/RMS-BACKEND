@@ -1,7 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { uploadProfilePhoto, deleteProfilePhoto, getProfilePhoto } from '../controllers/photoController';
-import { adminSessionAuthMiddleware, studentProfilePhotoAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { registrarSessionAuthMiddleware, studentProfilePhotoAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
@@ -25,7 +25,7 @@ const upload = multer({
 
 // Photo upload routes
 router.post('/upload/:studentId', studentProfilePhotoAuthMiddleware, upload.single('photo'), uploadProfilePhoto);
-router.delete('/:studentId', adminSessionAuthMiddleware, deleteProfilePhoto);
-router.get('/:studentId', adminSessionAuthMiddleware, getProfilePhoto);
+router.delete('/:studentId', registrarSessionAuthMiddleware, deleteProfilePhoto);
+router.get('/:studentId', registrarSessionAuthMiddleware, getProfilePhoto);
 
 export default router;

@@ -11,7 +11,7 @@ declare global {
         interface Request {
             user?: {
                 id: number;
-                role: 'student' | 'admin' | 'accounting';
+                role: 'student' | 'registrar' | 'accounting' | 'admin';
                 idNumber?: string;
                 firstName?: string;
                 lastName?: string;
@@ -44,7 +44,7 @@ export const createRequest = async (req: ExpressRequest, res: Response, next: Ne
             return;
         }
 
-        // Use studentId from request body if provided (for admin/registrar creating requests for students)
+        // Use studentId from request body if provided (for registrar creating requests for students)
         // Otherwise use the authenticated user's ID (for students creating their own requests)
         const targetStudentId = studentId || userId;
 
@@ -80,7 +80,7 @@ export const createRequest = async (req: ExpressRequest, res: Response, next: Ne
             initiatedBy: studentId ? 'registrar' : 'student' // Track who initiated the request
         });
 
-        // Create notification for admin
+        // Create notification for registrar
         await NotificationModel.create({
             userId: userId,
             requestId: newRequest.id,
@@ -333,7 +333,7 @@ export const deleteRequest = async (req: ExpressRequest, res: Response, next: Ne
 /**
  * Registrar requests document from accounting
  * @route POST /api/requests/:id/request-document
- * @access Admin only
+ * @access registrar only
  */
 export const requestDocumentFromAccounting = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -406,7 +406,7 @@ export const requestDocumentFromAccounting = async (req: ExpressRequest, res: Re
 /**
  * Registrar approves request after payment confirmation
  * @route POST /api/requests/:id/approve
- * @access Admin only
+ * @access Registrar only
  */
 export const approveRequest = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -490,7 +490,7 @@ export const approveRequest = async (req: ExpressRequest, res: Response, next: N
 /**
  * Mark request as printed
  * @route POST /api/requests/:id/print
- * @access Admin only
+ * @access Registrar only
  */
 export const markAsPrinted = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {

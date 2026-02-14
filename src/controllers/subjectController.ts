@@ -4,7 +4,7 @@ import { SubjectsModel, CourseModel } from '../database';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' | 'admin';
     };
 }
 
@@ -51,7 +51,7 @@ export const getSubjectById = async (req: ExpressRequest, res: Response, next: N
 export const getSubjectsByCourse = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { course } = req.params;
-        
+
         const subjects = await SubjectsModel.findAll({
             include: [
                 {
@@ -94,7 +94,8 @@ export const createSubject = async (req: ExpressRequest, res: Response, next: Ne
             yearLevel,
             courseType: subjectType || 'Both',
             prerequisites: description,
-            isActive: true
+            isActive: true,
+            courseId: parseInt(courseId) // Add courseId to link with Course model
         });
 
         res.status(201).json(subject);
@@ -106,7 +107,7 @@ export const createSubject = async (req: ExpressRequest, res: Response, next: Ne
 export const updateSubject = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { id } = req.params;
-        const updateData = req.body;
+        const { code, name, description, units, courseId, yearLevel, semester, subjectType, isActive } = req.body;
 
         const subject = await SubjectsModel.findByPk(id);
         if (!subject) {
@@ -114,7 +115,16 @@ export const updateSubject = async (req: ExpressRequest, res: Response, next: Ne
             return;
         }
 
-        await subject.update(updateData);
+        await subject.update({
+            courseCode: code,
+            courseDescription: name,
+            prerequisites: description,
+            units,
+            courseId: parseInt(courseId),
+            yearLevel,
+            courseType: subjectType, // Assuming frontend might send this, explicit mapping is safer
+            isActive
+        });
         res.json(subject);
     } catch (error) {
         next(error);

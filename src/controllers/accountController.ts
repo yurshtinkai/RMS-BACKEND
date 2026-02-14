@@ -8,8 +8,8 @@ import {
 } from '../database';
 import { Op, QueryTypes } from 'sequelize';
 
-// Get current admin/accounting user profile
-export const getAdminProfile = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+// Get current registrar/accounting user profile
+export const getRegistrarProfile = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         if (!req.user) {
             res.status(401).json({ message: 'Not authenticated' });
@@ -35,13 +35,13 @@ export const getAdminProfile = async (req: ExpressRequest, res: Response, next: 
             updatedAt: user.updatedAt
         });
     } catch (error) {
-        console.error('Error getting admin profile:', error);
+        console.error('Error getting registrar profile:', error);
         next(error);
     }
 };
 
-// Change password for admin/accounting users
-export const changeAdminPassword = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+// Change password for registrar/accounting users
+export const changeRegistrarPassword = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         if (!req.user) {
             res.status(401).json({ message: 'Not authenticated' });
@@ -82,7 +82,7 @@ export const changeAdminPassword = async (req: ExpressRequest, res: Response, ne
 
         res.json({ message: 'Password changed successfully' });
     } catch (error) {
-        console.error('Error changing admin password:', error);
+        console.error('Error changing registrar password:', error);
         next(error);
     }
 };
@@ -247,7 +247,7 @@ export const resetStudentPassword = async (req: ExpressRequest, res: Response, n
         user.password = newPassword;
         await user.save();
 
-        // Return the new, un-hashed password to the admin
+        // Return the new, un-hashed password to the registrar
         res.json({
             message: 'Password reset successfully.',
             idNumber: user.idNumber,
@@ -259,8 +259,8 @@ export const resetStudentPassword = async (req: ExpressRequest, res: Response, n
     }
 };
 
-// Update admin/accounting user profile
-export const updateAdminProfile = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
+// Update registrar/accounting user profile
+export const updateRegistrarProfile = async (req: ExpressRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         if (!req.user) {
             res.status(401).json({ message: 'Not authenticated' });
@@ -346,7 +346,7 @@ export const updateAdminProfile = async (req: ExpressRequest, res: Response, nex
         });
 
     } catch (error) {
-        console.error('Error updating admin profile:', error);
+        console.error('Error updating registrar profile:', error);
         res.status(500).json({ message: 'Internal server error' });
     }
 };

@@ -8,12 +8,13 @@ export interface SubjectsAttributes {
     yearLevel: string;
     courseType: 'Lecture' | 'Laboratory' | 'Both';
     prerequisites?: string;
+    courseId: number; // Foreign key
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
 
-export interface SubjectsCreationAttributes extends Omit<SubjectsAttributes, 'id' | 'createdAt' | 'updatedAt'> {}
+export interface SubjectsCreationAttributes extends Omit<SubjectsAttributes, 'id' | 'createdAt' | 'updatedAt'> { }
 
 export class Subjects extends Model<SubjectsAttributes, SubjectsCreationAttributes> implements SubjectsAttributes {
     public id!: number;
@@ -23,6 +24,7 @@ export class Subjects extends Model<SubjectsAttributes, SubjectsCreationAttribut
     public yearLevel!: string;
     public courseType!: 'Lecture' | 'Laboratory' | 'Both';
     public prerequisites?: string;
+    public courseId!: number;
     public isActive!: boolean;
     public readonly createdAt!: Date;
     public readonly updatedAt!: Date;
@@ -41,7 +43,7 @@ export const initSubjects = (sequelize: Sequelize) => {
         },
         courseDescription: {
             // **FIX: Changed TEXT to STRING to allow indexing.**
-            type: DataTypes.STRING, 
+            type: DataTypes.STRING,
             allowNull: false,
         },
         units: {
@@ -54,6 +56,10 @@ export const initSubjects = (sequelize: Sequelize) => {
         },
         courseType: {
             type: DataTypes.ENUM('Lecture', 'Laboratory', 'Both'),
+            allowNull: false,
+        },
+        courseId: {
+            type: DataTypes.INTEGER,
             allowNull: false,
         },
         prerequisites: {

@@ -1,6 +1,6 @@
 import express from 'express';
-import { getAllStudentAccounts, resetStudentPassword, getAdminProfile, changeAdminPassword, updateAdminProfile } from '../controllers/accountController';
-import { adminSessionAuthMiddleware, sessionAuthMiddleware } from '../middleware/sessionAuthMiddleware';
+import { getAllStudentAccounts, resetStudentPassword, getRegistrarProfile, changeRegistrarPassword, updateRegistrarProfile } from '../controllers/accountController';
+import { registrarSessionAuthMiddleware, sessionAuthMiddleware, dashboardAuthMiddleware } from '../middleware/sessionAuthMiddleware';
 
 const router = express.Router();
 
@@ -15,7 +15,7 @@ router.get('/debug', async (req, res) => {
         const { UserModel, StudentRegistrationModel } = require('../database');
         const userCount = await UserModel.count({ where: { role: 'student' } });
         const registrationCount = await StudentRegistrationModel.count();
-        res.json({ 
+        res.json({
             message: 'Database debug info',
             userCount,
             registrationCount,
@@ -30,15 +30,15 @@ router.get('/debug', async (req, res) => {
 router.get('/test-students', async (req, res) => {
     try {
         const { getAllStudentAccounts } = require('../controllers/accountController');
-        await getAllStudentAccounts(req, res, () => {});
+        await getAllStudentAccounts(req, res, () => { });
     } catch (error) {
         res.status(500).json({ error: (error as Error).message });
     }
 });
 
 // Test endpoint with session authentication
-router.get('/test-auth', adminSessionAuthMiddleware, (req, res) => {
-    res.json({ 
+router.get('/test-auth', registrarSessionAuthMiddleware, (req, res) => {
+    res.json({
         message: 'Authentication working!',
         user: req.user,
         timestamp: new Date().toISOString()
@@ -46,13 +46,13 @@ router.get('/test-auth', adminSessionAuthMiddleware, (req, res) => {
 });
 
 // Existing route to get all accounts
-router.get('/', adminSessionAuthMiddleware, getAllStudentAccounts);
+router.get('/', dashboardAuthMiddleware, getAllStudentAccounts);
 
-router.patch('/:id/reset-password', adminSessionAuthMiddleware, resetStudentPassword);
+router.patch('/:id/reset-password', dashboardAuthMiddleware, resetStudentPassword);
 
-// Admin/Accounting profile routes
-router.get('/profile', sessionAuthMiddleware, getAdminProfile);
-router.post('/change-password', sessionAuthMiddleware, changeAdminPassword);
-router.post('/update-profile', sessionAuthMiddleware, updateAdminProfile);
+// Registrar/Accounting profile routes
+router.get('/profile', sessionAuthMiddleware, getRegistrarProfile);
+router.post('/change-password', sessionAuthMiddleware, changeRegistrarPassword);
+router.post('/update-profile', sessionAuthMiddleware, updateRegistrarProfile);
 
 export default router;

@@ -4,7 +4,7 @@ import { CourseModel, DepartmentModel } from '../database';
 interface ExpressRequest extends Request {
     user?: {
         id: number;
-        role: 'student' | 'admin' | 'accounting';
+        role: 'student' | 'registrar' | 'accounting' | 'admin';
     };
 }
 
